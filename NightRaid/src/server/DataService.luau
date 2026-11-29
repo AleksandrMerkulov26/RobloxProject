@@ -148,26 +148,39 @@ local function startSessionRenewal(player: Player)
     end)
 end
 
-local function releaseSessionLock(player: Player)
+local function releaseSessionLock(player: Player): boolean
     local token = sessionTokens[player]
-    if not token then return end
-    sessionTokens[player] = nil
+    if not token then return true end
 
-    if not dataStoreAvailable or not PlayerDataStore then return end
+    if not dataStoreAvailable or not PlayerDataStore then
+        return false
+    end
+
     local key = "Player_" .. player.UserId
-    local success, err = pcall(function()
-        PlayerDataStore:UpdateAsync(key, function(oldValue)
-            if type(oldValue) ~= "table" then return nil end
+    local success, updatedRecord = pcall(function()
+        return PlayerDataStore:UpdateAsync(key, function(oldValue)
+            if type(oldValue) ~= "table" then return oldValue end
             local lock = oldValue._SessionLock
-            if type(lock) ~= "table" or lock.Token ~= token then return nil end
-            oldValue._SessionLock = nil
+            if type(lock) == "table" and lock.Token == token then
+                oldValue._SessionLock = nil
+            end
             return oldValue
         end)
     end)
 
     if not success then
-        warn(string.format("[DataService] Could not release session lock for %s: %s", player.Name, tostring(err)))
+        warn(string.format("[DataService] Could not release session lock for %s: %s", player.Name, tostring(updatedRecord)))
+        return false
     end
+
+    local updatedLock = if type(updatedRecord) == "table" then updatedRecord._SessionLock else nil
+    if type(updatedLock) == "table" and updatedLock.Token == token then
+        warn(string.format("[DataService] Session lock is still held for %s after release attempt.", player.Name))
+        return false
+    end
+
+    sessionTokens[player] = nil
+    return true
 end
 
 -- Serialize purchases that mutate the same player cash/profile.
@@ -511,7 +524,22 @@ function DataService.LoadPlayerData(player: Player): boolean
             end
         else
             warn(string.format("[DataService] Failed to load data for %s after retries: %s", player.Name, tostring(savedData)))
-            releaseSessionLock(player)
+
+            -- Never enter session-only mode while this server may still own the persistent lock.
+            -- Studio can fall back only after the lock was successfully released.
+            if not releaseSessionLock(player) then
+                warn(string.format("[DataService] Refusing session-only fallback for %s because its session lock could not be released.", player.Name))
+                return false
+            end
+
+            local readFailureDecision = DataPersistenceLogic.ResolveReadFailureDecision(TEST_MODE)
+            if readFailureDecision.SessionOnly then
+                playerSessionOnlyMode[player] = true
+                playerDataLoaded[player] = true
+                warn("[DataService] Studio profile read failed; continuing with a session-only in-memory profile for " .. player.Name)
+                return true
+            end
+
             return false
         end
     else
