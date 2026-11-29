@@ -15,6 +15,7 @@ local DataService = {}
 local TEST_MODE = RunService:IsStudio()
 local PlayerDataStore = nil
 local dataStoreAvailable = false
+local persistenceDisabledInStudio = false
 
 local dsSuccess = pcall(function()
     local dataStoreName = TEST_MODE and "PlayerProgress_Test_v1" or "PlayerProgress_v3"
@@ -26,6 +27,7 @@ if dsSuccess and PlayerDataStore then
 end
 
 local playerDataLoaded: { [Player]: boolean } = {}
+local playerSessionOnlyMode: { [Player]: boolean } = {}
 local playerSaveInProgress: { [Player]: boolean? } = {}
 local playerPurchaseInProgress: { [Player]: boolean? } = {}
 local playerRemovalInProgress: { [Player]: boolean } = {}
@@ -49,8 +51,8 @@ export type PlayerContractsData = {
 
 local playerContracts: { [Player]: PlayerContractsData } = {}
 
-local function acquireSessionLock(player: Player, key: string): boolean
-    if not dataStoreAvailable or not PlayerDataStore then return false end
+local function acquireSessionLock(player: Player, key: string): (boolean, boolean)
+    if not dataStoreAvailable or not PlayerDataStore then return false, false end
 
     local token = HttpService:GenerateGUID(false)
     local success, updatedRecord = pcall(function()
@@ -86,18 +88,18 @@ local function acquireSessionLock(player: Player, key: string): boolean
 
     if not success then
         warn(string.format("[DataService] Could not acquire session lock for %s: %s", player.Name, tostring(updatedRecord)))
-        return false
+        return false, false
     end
 
     if type(updatedRecord) ~= "table"
         or type(updatedRecord._SessionLock) ~= "table"
         or updatedRecord._SessionLock.Token ~= token then
         warn(string.format("[DataService] Profile for %s is already active in another server.", player.Name))
-        return false
+        return true, false
     end
 
     sessionTokens[player] = token
-    return true
+    return true, true
 end
 
 local function renewSessionLock(player: Player, token: string)
@@ -197,6 +199,9 @@ end
 
 -- Studio may intentionally run without persistent DataStore access.
 function DataService.IsPersistenceAvailable(): boolean
+    if TEST_MODE and persistenceDisabledInStudio then
+        return false
+    end
     return dataStoreAvailable and PlayerDataStore ~= nil
 end
 
@@ -384,6 +389,7 @@ function DataService.LoadPlayerData(player: Player): boolean
     playerContracts[player] = { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} }
     playerStats[player] = { Cash = cash.Value, Raids = raids.Value, Streak = streak.Value }
     playerDataLoaded[player] = false
+    playerSessionOnlyMode[player] = false
 
     -- Keep server-authoritative stats mirrored even if leaderstats is destroyed after PlayerRemoving yields.
     cash:GetPropertyChangedSignal("Value"):Connect(function()
@@ -402,9 +408,19 @@ function DataService.LoadPlayerData(player: Player): boolean
         end
     end)
 
-    if dataStoreAvailable and PlayerDataStore then
+    local hasDataStoreObj = dataStoreAvailable and PlayerDataStore ~= nil and not (TEST_MODE and persistenceDisabledInStudio)
+    if hasDataStoreObj then
         local key = "Player_" .. player.UserId
-        if not acquireSessionLock(player, key) then
+        local lockCallOk, lockAcquired = acquireSessionLock(player, key)
+        local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, true, lockCallOk, lockAcquired)
+
+        if decision.SessionOnly then
+            persistenceDisabledInStudio = true
+            playerSessionOnlyMode[player] = true
+            playerDataLoaded[player] = true
+            warn("[DataService] Studio DataStore API unavailable; running session-only in-memory profile for " .. player.Name)
+            return true
+        elseif not decision.Loaded then
             return false
         end
 
@@ -496,13 +512,18 @@ function DataService.LoadPlayerData(player: Player): boolean
             releaseSessionLock(player)
             return false
         end
-    elseif TEST_MODE then
-        -- Studio can continue with session-only data if DataStore access is unavailable.
-        warn("[DataService] Studio session is running without DataStore persistence.")
-        playerDataLoaded[player] = true
     else
-        warn("[DataService] DataStore unavailable; refusing to initialize a player with temporary data.")
-        return false
+        local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, false, false, false)
+        if decision.SessionOnly then
+            -- Studio can continue with session-only data if DataStore access is unavailable.
+            persistenceDisabledInStudio = true
+            playerSessionOnlyMode[player] = true
+            playerDataLoaded[player] = true
+            warn("[DataService] Studio session is running without DataStore persistence (session-only memory).")
+        else
+            warn("[DataService] DataStore unavailable; refusing to initialize a player with temporary data.")
+            return false
+        end
     end
 
     if playerDataLoaded[player] == true then
@@ -513,6 +534,9 @@ function DataService.LoadPlayerData(player: Player): boolean
 end
 
 function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): boolean
+    if playerSessionOnlyMode[player] or (TEST_MODE and persistenceDisabledInStudio) then
+        return false
+    end
     if not dataStoreAvailable or not PlayerDataStore then return false end
 
     -- A concurrent save may be waiting on DataStore. Never wait forever:
@@ -642,6 +666,23 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
 end
 
 local function finalizePlayerRemoval(player: Player)
+    if playerSessionOnlyMode[player] then
+        playerDataLoaded[player] = nil
+        playerSessionOnlyMode[player] = nil
+        playerOwnedLoadouts[player] = nil
+        playerUpgrades[player] = nil
+        playerHideoutData[player] = nil
+        playerTrophies[player] = nil
+        playerCosmetics[player] = nil
+        playerHideoutDecos[player] = nil
+        playerContracts[player] = nil
+        playerStats[player] = nil
+        playerSaveInProgress[player] = nil
+        playerPurchaseInProgress[player] = nil
+        playerRemovalInProgress[player] = nil
+        return
+    end
+
     local saved = DataService.SavePlayerData(player)
     if not saved and playerSaveInProgress[player] then
         -- SavePlayerData can time out while another DataStore request is still running.
@@ -665,6 +706,7 @@ local function finalizePlayerRemoval(player: Player)
     end
 
     playerDataLoaded[player] = nil
+    playerSessionOnlyMode[player] = nil
     playerOwnedLoadouts[player] = nil
     playerUpgrades[player] = nil
     playerHideoutData[player] = nil

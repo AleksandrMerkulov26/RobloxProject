@@ -1932,6 +1932,7 @@ local function CreateMainUI()
             end
         end
     end)
+    hideoutDecoUpdatedEvent:FireServer()
 
     upgradesUpdatedEvent.OnClientEvent:Connect(function(newUpgrades, openUI)
         currentUpgrades = newUpgrades

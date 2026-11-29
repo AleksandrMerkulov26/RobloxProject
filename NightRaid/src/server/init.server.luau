@@ -633,6 +633,12 @@ Remotes.RevivePlayer.OnServerEvent:Connect(function(player: Player, _targetPlaye
     warn(string.format("[Security] Rejected direct RevivePlayer remote call from %s", player.Name))
 end)
 
+Remotes.HideoutDecoUpdated.OnServerEvent:Connect(function(player: Player)
+    if player.Parent ~= Players or not DataService.IsDataLoaded(player) then return end
+    if not canPerformAction(player, "SyncHideoutDeco", 1.0) then return end
+    Remotes.HideoutDecoUpdated:FireClient(player, DataService.GetHideoutDecos(player))
+end)
+
 Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: any)
     if typeof(decoId) ~= "string" or #decoId > 32 then return end
     if player.Parent ~= Players or Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end

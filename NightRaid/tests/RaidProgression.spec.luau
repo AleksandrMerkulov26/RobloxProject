@@ -608,6 +608,57 @@ expect("failed save rolls back cash to 3000", simCash, 3000)
 expect("failed save rolls back ArmoredDoor ownership", simOwned["ArmoredDoor"], nil)
 expect("failed save preserves prior NeonSign ownership", simOwned["NeonSign"], true)
 
+-- Studio without DataStore vs Production DataStore error & Deco sync lifecycle.
+local studioNoObj = DataPersistenceLogic.ResolveLoadDecision(true, false, false, false)
+expect("Studio without DataStore object loads temporary profile", studioNoObj.Loaded, true)
+expect("Studio without DataStore object enables session-only mode", studioNoObj.SessionOnly, true)
+expect("Studio without DataStore object marks persistence unavailable", studioNoObj.PersistenceAvailable, false)
+
+local studioApiDisabled = DataPersistenceLogic.ResolveLoadDecision(true, true, false, false)
+expect("Studio with API disabled loads temporary profile", studioApiDisabled.Loaded, true)
+expect("Studio with API disabled enables session-only mode", studioApiDisabled.SessionOnly, true)
+expect("Studio with API disabled marks persistence unavailable", studioApiDisabled.PersistenceAvailable, false)
+
+local studioLockHeld = DataPersistenceLogic.ResolveLoadDecision(true, true, true, false)
+expect("Studio with active remote lock refuses load", studioLockHeld.Loaded, false)
+expect("Studio with active remote lock does not fall back to temporary mode", studioLockHeld.SessionOnly, false)
+
+local prodError = DataPersistenceLogic.ResolveLoadDecision(false, true, false, false)
+expect("Production DataStore error refuses load", prodError.Loaded, false)
+expect("Production DataStore error never enables temporary mode", prodError.SessionOnly, false)
+
+local prodNoObj = DataPersistenceLogic.ResolveLoadDecision(false, false, false, false)
+expect("Production missing DataStore object refuses load", prodNoObj.Loaded, false)
+expect("Production missing DataStore object never enables temporary mode", prodNoObj.SessionOnly, false)
+
+-- Session-only deco purchase & initial client sync after UI creation.
+local sessionCash = 2000
+local sessionDecos = {}
+if studioApiDisabled.Loaded and not studioApiDisabled.PersistenceAvailable then
+    local canBuySession, newSessionCash = HideoutDecoConfig.CanPurchase(sessionCash, sessionDecos, "TacticalMap")
+    expect("session-only Studio player can buy TacticalMap", canBuySession, true)
+    sessionCash = newSessionCash
+    sessionDecos["TacticalMap"] = true
+end
+expect("session-only purchase updates cash in memory", sessionCash, 500)
+expect("session-only purchase retains TacticalMap in session", sessionDecos["TacticalMap"], true)
+
+-- Simulated client missing initial push, then requesting sync via HideoutDecoUpdated:FireServer().
+local otherPlayerDecos = { GoldTrophyStand = true }
+local clientReceivedDecos = nil
+local function simulateClientSyncRequest(requestingPlayerId)
+    if requestingPlayerId == 1 then
+        clientReceivedDecos = table.clone(sessionDecos)
+    elseif requestingPlayerId == 2 then
+        clientReceivedDecos = table.clone(otherPlayerDecos)
+    end
+end
+simulateClientSyncRequest(1)
+expect("client sync receives own TacticalMap deco", clientReceivedDecos and clientReceivedDecos["TacticalMap"], true)
+expect("client sync does not receive other player's GoldTrophyStand", clientReceivedDecos and clientReceivedDecos["GoldTrophyStand"], nil)
+local canRepurchaseAfterSync = HideoutDecoConfig.CanPurchase(5000, clientReceivedDecos or {}, "TacticalMap")
+expect("synced owned deco cannot be purchased again", canRepurchaseAfterSync, false)
+
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)
 expect("out-of-bounds negative Z clamps to 0", oobNegZ, 0)

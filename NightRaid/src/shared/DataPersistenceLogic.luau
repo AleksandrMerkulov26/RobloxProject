@@ -71,4 +71,38 @@ function DataPersistenceLogic.ExecuteSaveWithRetry(
     return false, lastResult
 end
 
+export type LoadDecision = {
+    Loaded: boolean,
+    SessionOnly: boolean,
+    PersistenceAvailable: boolean,
+}
+
+function DataPersistenceLogic.ResolveLoadDecision(
+    isStudio: boolean,
+    hasDataStoreObject: boolean,
+    lockCallSuccess: boolean,
+    lockAcquired: boolean
+): LoadDecision
+    if not hasDataStoreObject then
+        if isStudio then
+            return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+        end
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = false }
+    end
+
+    if not lockCallSuccess then
+        if isStudio then
+            return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+        end
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = true }
+    end
+
+    if not lockAcquired then
+        -- Lock is held by another server; never enter temporary mode even in Studio.
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = true }
+    end
+
+    return { Loaded = true, SessionOnly = false, PersistenceAvailable = true }
+end
+
 return DataPersistenceLogic
