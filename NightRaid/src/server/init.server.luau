@@ -715,6 +715,7 @@ game:BindToClose(function()
     while pending > 0 and os.clock() < deadline do
         task.wait(0.1)
     end
+    DataService.WaitForAllPendingRemovals(deadline)
 end)
 
 -- Запуск игрового цикла

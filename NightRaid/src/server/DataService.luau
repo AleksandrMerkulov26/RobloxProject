@@ -39,6 +39,7 @@ local playerHideoutData: { [Player]: { Version: number, Level: number } } = {}
 local playerTrophies: { [Player]: { [string]: boolean } } = {}
 local playerCosmetics: { [Player]: { Owned: { [string]: boolean }, EquippedMask: string?, EquippedGrapple: string? } } = {}
 local playerHideoutDecos: { [Player]: { [string]: boolean } } = {}
+local playerStats: { [Player]: { Cash: number, Raids: number, Streak: number } } = {}
 export type PlayerContractsData = {
     Day: number,
     Completed: { [string]: boolean },
@@ -380,7 +381,25 @@ function DataService.LoadPlayerData(player: Player): boolean
     playerCosmetics[player] = { Owned = { DefaultGrapple = true }, EquippedMask = nil, EquippedGrapple = "DefaultGrapple" }
     playerHideoutDecos[player] = {}
     playerContracts[player] = { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} }
+    playerStats[player] = { Cash = cash.Value, Raids = raids.Value, Streak = streak.Value }
     playerDataLoaded[player] = false
+
+    -- Keep server-authoritative stats mirrored even if leaderstats is destroyed after PlayerRemoving yields.
+    cash:GetPropertyChangedSignal("Value"):Connect(function()
+        if playerStats[player] then
+            playerStats[player].Cash = cash.Value
+        end
+    end)
+    raids:GetPropertyChangedSignal("Value"):Connect(function()
+        if playerStats[player] then
+            playerStats[player].Raids = raids.Value
+        end
+    end)
+    streak:GetPropertyChangedSignal("Value"):Connect(function()
+        if playerStats[player] then
+            playerStats[player].Streak = streak.Value
+        end
+    end)
 
     if dataStoreAvailable and PlayerDataStore then
         local key = "Player_" .. player.UserId
@@ -527,16 +546,22 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
 
     playerSaveInProgress[player] = true
 
+    local statsSnapshot = playerStats[player]
     local leaderstats = player:FindFirstChild("leaderstats")
     local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-    if not cash then
+    local raidsStat = leaderstats and leaderstats:FindFirstChild("Raids") :: IntValue?
+    local streakStat = leaderstats and leaderstats:FindFirstChild("Streak") :: IntValue?
+
+    if not statsSnapshot and not cash then
         playerSaveInProgress[player] = nil
         return false
     end
 
+    local cashValue = if cash then cash.Value else (statsSnapshot and statsSnapshot.Cash or 0)
+    local raidsValue = if raidsStat then raidsStat.Value else (statsSnapshot and statsSnapshot.Raids or 0)
+    local streakValue = if streakStat then streakStat.Value else (statsSnapshot and statsSnapshot.Streak or 0)
+
     local upg = playerUpgrades[player] or { Pockets = 0, SmokeStarter = 0, Battery = 0 }
-    local raidsStat = leaderstats and leaderstats:FindFirstChild("Raids") :: IntValue?
-    local streakStat = leaderstats and leaderstats:FindFirstChild("Streak") :: IntValue?
 
     local owned = { Default = true }
     for _, loadout in ipairs(Config.Loadouts) do
@@ -545,13 +570,10 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         end
     end
 
-    local normalized = RaidProgression.NormalizeStats(
-        raidsStat and raidsStat.Value or 0,
-        streakStat and streakStat.Value or 0
-    )
+    local normalized = RaidProgression.NormalizeStats(raidsValue, streakValue)
 
     local dataToSave: { [string]: any } = {
-        Cash = math.max(0, math.floor(cash.Value)),
+        Cash = math.max(0, math.floor(cashValue)),
         Raids = normalized.Raids,
         Streak = normalized.Streak,
         OwnedLoadouts = owned,
@@ -570,25 +592,34 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         Contracts = playerContracts[player] or { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
     }
 
-    local success, savedRecord = pcall(function()
-        return PlayerDataStore:UpdateAsync("Player_" .. player.UserId, function(oldValue)
-            if type(oldValue) ~= "table" then return nil end
+    local success, savedRecord = false, nil
+    for attempt = 1, 3 do
+        success, savedRecord = pcall(function()
+            return PlayerDataStore:UpdateAsync("Player_" .. player.UserId, function(oldValue)
+                if type(oldValue) ~= "table" then return nil end
 
-            local lock = oldValue._SessionLock
-            if type(lock) ~= "table"
-                or lock.Token ~= sessionToken
-                or type(lock.ExpiresAt) ~= "number"
-                or lock.ExpiresAt <= os.time() then
-                return nil
-            end
+                local lock = oldValue._SessionLock
+                if type(lock) ~= "table"
+                    or lock.Token ~= sessionToken
+                    or type(lock.ExpiresAt) ~= "number"
+                    or lock.ExpiresAt <= os.time() then
+                    return nil
+                end
 
-            if type(oldValue.Version) == "number" then
-                dataToSave.Hideout.Version = math.max(dataToSave.Hideout.Version, oldValue.Version)
-            end
-            dataToSave._SessionLock = lock
-            return dataToSave
+                if type(oldValue.Version) == "number" then
+                    dataToSave.Hideout.Version = math.max(dataToSave.Hideout.Version, oldValue.Version)
+                end
+                dataToSave._SessionLock = lock
+                return dataToSave
+            end)
         end)
-    end)
+        if success then
+            break
+        end
+        if attempt < 3 then
+            task.wait(0.5 * attempt)
+        end
+    end
 
     playerSaveInProgress[player] = nil
 
@@ -638,9 +669,16 @@ local function finalizePlayerRemoval(player: Player)
     playerCosmetics[player] = nil
     playerHideoutDecos[player] = nil
     playerContracts[player] = nil
+    playerStats[player] = nil
     playerSaveInProgress[player] = nil
     playerPurchaseInProgress[player] = nil
     playerRemovalInProgress[player] = nil
+end
+
+function DataService.WaitForAllPendingRemovals(deadline: number)
+    while next(playerRemovalInProgress) ~= nil and os.clock() < deadline do
+        task.wait(0.1)
+    end
 end
 
 function DataService.RemovePlayer(player: Player)
