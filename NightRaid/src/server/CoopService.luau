@@ -143,13 +143,15 @@ function CoopService.DownPlayer(player: Player)
     local holdStartedAt: { [Player]: { StartedAt: number, Duration: number } } = {}
 
     prompt.PromptButtonHoldBegan:Connect(function(rescuer: Player)
-        -- Support специалист поднимает напарников в 2 раза быстрее!
-        local role = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
-        local duration = if role == "Support" then 1.5 else 3.0
-        prompt.HoldDuration = duration
+        -- Only update HoldDuration when no other rescuer is mid-hold, so concurrent
+        -- rescuers with different roles cannot overwrite each other's hold timer.
+        if next(holdStartedAt) == nil then
+            local role = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
+            prompt.HoldDuration = if role == "Support" then 1.5 else 3.0
+        end
         holdStartedAt[rescuer] = {
             StartedAt = os.clock(),
-            Duration = duration,
+            Duration = prompt.HoldDuration,
         }
     end)
 

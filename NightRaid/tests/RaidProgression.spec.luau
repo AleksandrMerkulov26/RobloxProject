@@ -123,6 +123,7 @@ local NightEvents = require("../src/shared/NightEvents")
 local MapConfigs = require("../src/shared/MapConfigs")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local ContractService = require("../src/shared/ContractService")
+local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 
 local total = 0
 local failures = {}
@@ -347,6 +348,55 @@ expect("noise outside radius is not audible", LootLogic.IsNoiseAudible(guardPos,
 expect("taser hits within range", LootLogic.CanTaserHit(Vector3.zero, Vector3.new(0, 0, 25), 45), true)
 expect("taser misses out of range", LootLogic.CanTaserHit(Vector3.zero, Vector3.new(0, 0, 60), 45), false)
 expect("NaN raid stats normalize safely to zero", RaidProgression.NormalizeStats(0/0, 0/0).Raids, 0)
+
+-- DataPersistenceLogic: session lock validation, deferred stats fallback, and save retries.
+local validRecord = { _SessionLock = { Token = "tok-1", ExpiresAt = 200 } }
+expect("valid session lock passes", DataPersistenceLogic.ValidateSessionLock(validRecord, "tok-1", 100), true)
+expect("wrong session token fails", DataPersistenceLogic.ValidateSessionLock(validRecord, "tok-2", 100), false)
+expect("expired session lock fails", DataPersistenceLogic.ValidateSessionLock(validRecord, "tok-1", 200), false)
+expect("nil record fails session lock validation", DataPersistenceLogic.ValidateSessionLock(nil, "tok-1", 100), false)
+
+local deferredStats = DataPersistenceLogic.ResolveStatsSnapshot(nil, { Cash = 950, Raids = 4, Streak = 2 })
+expect("deferred save uses mirrored cash when leaderstats is destroyed", deferredStats and deferredStats.Cash, 950)
+expect("deferred save uses mirrored raids when leaderstats is destroyed", deferredStats and deferredStats.Raids, 4)
+expect("deferred save uses mirrored streak when leaderstats is destroyed", deferredStats and deferredStats.Streak, 2)
+expect("missing both leaderstats and mirror returns nil", DataPersistenceLogic.ResolveStatsSnapshot(nil, nil), nil)
+
+local transientCalls = 0
+local waitCalls = {}
+local retryOk, retryRes = DataPersistenceLogic.ExecuteSaveWithRetry(3, function(attempt)
+    transientCalls += 1
+    if attempt < 3 then
+        return false, "DataStore timeout", true
+    end
+    return true, validRecord, false
+end, function(sec)
+    table.insert(waitCalls, sec)
+end)
+expect("transient DataStore error succeeds on 3rd attempt", retryOk, true)
+expect("transient DataStore error made 3 attempts", transientCalls, 3)
+expect("transient DataStore error waited twice with backoff", #waitCalls, 2)
+expect("first backoff wait is 0.5s", waitCalls[1], 0.5)
+expect("second backoff wait is 1.0s", waitCalls[2], 1.0)
+expect("successful retry returns saved record", retryRes, validRecord)
+
+local lostLockCalls = 0
+local lostOk = DataPersistenceLogic.ExecuteSaveWithRetry(3, function()
+    lostLockCalls += 1
+    return false, nil, false
+end, function()
+    error("should not wait when session lock is lost")
+end)
+expect("lost session lock fails immediately", lostOk, false)
+expect("lost session lock does not retry", lostLockCalls, 1)
+
+local permCalls = 0
+local permOk = DataPersistenceLogic.ExecuteSaveWithRetry(3, function()
+    permCalls += 1
+    return false, "502", true
+end, function() end)
+expect("exhausted retries return failure", permOk, false)
+expect("exhausted retries ran max attempts", permCalls, 3)
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then

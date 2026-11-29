@@ -250,8 +250,9 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 cachedDogWaypoints = {}
             else
                 local now = os.clock()
+                local elapsedSinceCompute = now - lastDogPathComputeTime
                 local targetMoved = not cachedDogTarget or (cachedDogTarget - dest).Magnitude > 6
-                if targetMoved or (now - lastDogPathComputeTime) > 2.0 then
+                if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                     lastDogPathComputeTime = now
                     cachedDogTarget = dest
                     dogWaypointIndex = 2
@@ -461,8 +462,9 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
             cachedPathWaypoints = {}
         else
             local now = os.clock()
+            local elapsedSinceCompute = now - lastPathComputeTime
             local targetMoved = not cachedPathTarget or (cachedPathTarget - dest).Magnitude > 6
-            if targetMoved or (now - lastPathComputeTime) > 2.0 then
+            if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2

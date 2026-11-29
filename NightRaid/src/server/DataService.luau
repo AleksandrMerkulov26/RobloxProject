@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
+local DataPersistenceLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DataPersistenceLogic"))
 
 local DataService = {}
 
@@ -552,14 +553,21 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
     local raidsStat = leaderstats and leaderstats:FindFirstChild("Raids") :: IntValue?
     local streakStat = leaderstats and leaderstats:FindFirstChild("Streak") :: IntValue?
 
-    if not statsSnapshot and not cash then
+    local leaderstatsSnapshot = if cash then {
+        Cash = cash.Value,
+        Raids = raidsStat and raidsStat.Value or 0,
+        Streak = streakStat and streakStat.Value or 0,
+    } else nil
+
+    local resolvedStats = DataPersistenceLogic.ResolveStatsSnapshot(leaderstatsSnapshot, statsSnapshot)
+    if not resolvedStats then
         playerSaveInProgress[player] = nil
         return false
     end
 
-    local cashValue = if cash then cash.Value else (statsSnapshot and statsSnapshot.Cash or 0)
-    local raidsValue = if raidsStat then raidsStat.Value else (statsSnapshot and statsSnapshot.Raids or 0)
-    local streakValue = if streakStat then streakStat.Value else (statsSnapshot and statsSnapshot.Streak or 0)
+    local cashValue = resolvedStats.Cash
+    local raidsValue = resolvedStats.Raids
+    local streakValue = resolvedStats.Streak
 
     local upg = playerUpgrades[player] or { Pockets = 0, SmokeStarter = 0, Battery = 0 }
 
@@ -592,46 +600,41 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         Contracts = playerContracts[player] or { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
     }
 
-    local success, savedRecord = false, nil
-    for attempt = 1, 3 do
-        success, savedRecord = pcall(function()
+    local success, savedRecord = DataPersistenceLogic.ExecuteSaveWithRetry(3, function(_attempt: number)
+        local callOk, recordOrErr = pcall(function()
             return PlayerDataStore:UpdateAsync("Player_" .. player.UserId, function(oldValue)
-                if type(oldValue) ~= "table" then return nil end
-
-                local lock = oldValue._SessionLock
-                if type(lock) ~= "table"
-                    or lock.Token ~= sessionToken
-                    or type(lock.ExpiresAt) ~= "number"
-                    or lock.ExpiresAt <= os.time() then
+                if not DataPersistenceLogic.ValidateSessionLock(oldValue, sessionToken, os.time()) then
                     return nil
                 end
 
                 if type(oldValue.Version) == "number" then
                     dataToSave.Hideout.Version = math.max(dataToSave.Hideout.Version, oldValue.Version)
                 end
-                dataToSave._SessionLock = lock
+                dataToSave._SessionLock = oldValue._SessionLock
                 return dataToSave
             end)
         end)
-        if success then
-            break
+
+        if not callOk then
+            warn(string.format("[DataService] Transient save error for %s: %s", player.Name, tostring(recordOrErr)))
+            return false, recordOrErr, true
         end
-        if attempt < 3 then
-            task.wait(0.5 * attempt)
+
+        if not DataPersistenceLogic.ValidateSessionLock(recordOrErr, sessionToken, 0) then
+            return false, recordOrErr, false
         end
-    end
+
+        return true, recordOrErr, false
+    end, task.wait)
 
     playerSaveInProgress[player] = nil
 
     if not success then
-        warn(string.format("[DataService] Failed to save data for %s: %s", player.Name, tostring(savedRecord)))
-        return false
-    end
-
-    if type(savedRecord) ~= "table"
-        or type(savedRecord._SessionLock) ~= "table"
-        or savedRecord._SessionLock.Token ~= sessionToken then
-        warn(string.format("[DataService] Save rejected for %s: profile session ownership was lost.", player.Name))
+        if type(savedRecord) == "string" then
+            warn(string.format("[DataService] Failed to save data for %s after retries: %s", player.Name, savedRecord))
+        else
+            warn(string.format("[DataService] Save rejected for %s: profile session ownership was lost.", player.Name))
+        end
         return false
     end
 
