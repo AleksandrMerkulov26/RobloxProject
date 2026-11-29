@@ -242,15 +242,27 @@ function RoundController.StartGameLoop()
             extractingPlayers = {}
             raidParticipants = {}
 
+            for _, player in Players:GetPlayers() do
+                local isLoaded = DataService.IsDataLoaded(player)
+                local hasInv = LootService.GetInventory(player) ~= nil
+                local isElim = isPlayerEliminatedFn and isPlayerEliminatedFn(player) or false
+                if RaidProgression.IsEligibleRaidParticipant(isLoaded, hasInv, isElim) then
+                    raidParticipants[player] = true
+                end
+            end
+
             local selectedMap = MapConfigs.PickRandom()
             BuildRaidMap(selectedMap)
 
-            for _, player in Players:GetPlayers() do
-                raidParticipants[player] = true
-                if player.Character then
-                    player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+            for player, _ in raidParticipants do
+                if player.Parent == Players then
+                    if player.Character then
+                        player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+                    end
+                    Remotes.InventoryUpdated:FireClient(player, {}, Locale.Format("MapAnnounce", Locale.Get(selectedMap.NameKey)))
+                else
+                    raidParticipants[player] = nil
                 end
-                Remotes.InventoryUpdated:FireClient(player, {}, Locale.Format("MapAnnounce", Locale.Get(selectedMap.NameKey)))
             end
 
             LootService.ClearWorldLoot()

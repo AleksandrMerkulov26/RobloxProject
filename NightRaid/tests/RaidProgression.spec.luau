@@ -162,6 +162,12 @@ expect("late joiner in ExtractionPhase spawns in hideout", RaidProgression.Shoul
 expect("active player in LootPhase does not spawn in hideout", RaidProgression.ShouldSpawnInHideout("LootPhase", false), false)
 expect("lobby player always spawns in hideout", RaidProgression.ShouldSpawnInHideout("LobbyPhase", false), true)
 
+-- Participant eligibility & late-joiner during map build / DataStore load.
+expect("loaded non-eliminated player is eligible for raid roster", RaidProgression.IsEligibleRaidParticipant(true, true, false), true)
+expect("player still loading data at raid start is excluded from raid roster", RaidProgression.IsEligibleRaidParticipant(false, false, false), false)
+expect("late joiner marked eliminated during map build is excluded from raid roster", RaidProgression.IsEligibleRaidParticipant(true, true, true), false)
+expect("late joiner during map build stays in hideout", RaidProgression.ShouldSpawnInHideout("LootPhase", RaidProgression.ShouldEliminateOnJoin("LootPhase")), true)
+
 -- Extraction participation invariants across Downed / Revived / Eliminated / Escaped.
 expect("active player can extract during ExtractionPhase", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, false, false), true)
 expect("downed player cannot extract", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, true, false), false)

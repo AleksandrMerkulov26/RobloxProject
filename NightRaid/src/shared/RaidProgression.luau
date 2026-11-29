@@ -38,6 +38,14 @@ function RaidProgression.ShouldSpawnInHideout(phase: string, isEliminated: boole
     return phase == "LobbyPhase" or isEliminated == true
 end
 
+function RaidProgression.IsEligibleRaidParticipant(
+    isDataLoaded: boolean,
+    hasInventory: boolean,
+    isEliminated: boolean
+): boolean
+    return isDataLoaded and hasInventory and not isEliminated
+end
+
 function RaidProgression.CanParticipateInExtraction(
     phase: string,
     isEliminated: boolean,

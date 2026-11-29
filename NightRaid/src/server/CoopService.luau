@@ -197,18 +197,7 @@ function CoopService.RevivePlayer(downedPlayer: Player, rescuer: Player): boolea
     if (downedRoot.Position - rescuerRoot.Position).Magnitude > 9 then return false end
 
     CoopService.ClearDowned(downedPlayer)
-    disableRagdoll(downedChar)
-
     downedHumanoid.Health = 45
-    downedHumanoid.AutoRotate = true
-    if restorePlayerSpeedFn then
-        restorePlayerSpeedFn(downedPlayer)
-    else
-        downedHumanoid.WalkSpeed = 16
-    end
-
-    downedPlayer:SetAttribute("IsDowned", false)
-    Remotes.PlayerDownedState:FireAllClients(downedPlayer, false)
 
     Remotes.InventoryUpdated:FireClient(downedPlayer, {}, Locale.Get("RevivedNotice"))
     Remotes.InventoryUpdated:FireClient(rescuer, {}, Locale.Format("RevivedTeammateNotice", downedPlayer.DisplayName))
