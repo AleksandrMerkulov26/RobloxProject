@@ -108,6 +108,7 @@ end
 
 function CoopService.DownPlayer(player: Player)
     if downedPlayers[player] then return end
+    if isPlayerEliminatedFn and isPlayerEliminatedFn(player) then return end
 
     local char = player.Character
     if not char then return end
@@ -130,10 +131,11 @@ function CoopService.DownPlayer(player: Player)
     prompt.RequiresLineOfSight = false
     prompt.Parent = hrp
 
-    downedPlayers[player] = {
+    local data = {
         BleedoutEnd = os.clock() + 30.0,
         Prompt = prompt,
     }
+    downedPlayers[player] = data
 
     Remotes.PlayerDownedState:FireAllClients(player, true)
     Remotes.InventoryUpdated:FireClient(player, {}, Locale.Get("DownedNotice"))
@@ -158,14 +160,12 @@ function CoopService.DownPlayer(player: Player)
 
     -- Таймер кровотечения (30 секунд)
     task.spawn(function()
-        local data = downedPlayers[player]
-        while data and os.clock() < data.BleedoutEnd do
+        while downedPlayers[player] == data and os.clock() < data.BleedoutEnd do
             task.wait(0.5)
-            data = downedPlayers[player]
         end
 
         -- Если не спасли за 30 секунд
-        if downedPlayers[player] then
+        if downedPlayers[player] == data then
             CoopService.ClearDowned(player)
             if onPlayerFullyDiedFn then
                 onPlayerFullyDiedFn(player)
@@ -217,6 +217,7 @@ end
 
 function CoopService.ClearDowned(player: Player)
     local data = downedPlayers[player]
+    local wasDowned = data ~= nil
     if data then
         if data.Prompt then
             data.Prompt:Destroy()
@@ -224,9 +225,26 @@ function CoopService.ClearDowned(player: Player)
         downedPlayers[player] = nil
     end
     player:SetAttribute("IsDowned", false)
-    if player.Character then
-        disableRagdoll(player.Character)
+
+    if not wasDowned then
+        return
     end
+
+    local char = player.Character
+    if char then
+        disableRagdoll(char)
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health > 0 then
+            hum.AutoRotate = true
+            if restorePlayerSpeedFn then
+                restorePlayerSpeedFn(player)
+            else
+                hum.WalkSpeed = 16
+            end
+        end
+    end
+
+    Remotes.PlayerDownedState:FireAllClients(player, false)
 end
 
 function CoopService.CalculateCoopBonusPercent(survivingCount: number): number

@@ -129,6 +129,7 @@ GuardAI.SetDependencies({
 RoundController.SetDependencies({
     IsPlayerEliminated = isPlayerEliminated,
     ResetPlayerForRound = function(player: Player)
+        CoopService.ClearDowned(player)
         eliminatedPlayers[player] = false
         player:SetAttribute("Eliminated", false)
         LootService.ResetForRound(player)
@@ -142,6 +143,9 @@ RoundController.SetDependencies({
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         if not humanoid or humanoid.Health <= 0 then
             loadCharacterForPlayer(player)
+        else
+            humanoid.Health = humanoid.MaxHealth
+            humanoid.AutoRotate = true
         end
     end,
     GetHideoutSpawn = getHideoutSpawn,
@@ -287,8 +291,12 @@ local function InitPlayer(player: Player)
         end)
     end
 
-    eliminatedPlayers[player] = false
-    player:SetAttribute("Eliminated", false)
+    local joinedDuringRaid = RaidProgression.ShouldEliminateOnJoin(Remotes.CurrentPhase.Value)
+    eliminatedPlayers[player] = joinedDuringRaid
+    player:SetAttribute("Eliminated", joinedDuringRaid)
+
+    local upg = DataService.GetUpgrades(player)
+    playerSmokeCharges[player] = if joinedDuringRaid then 0 else (1 + (upg.SmokeStarter or 0))
 
     LootService.InitPlayer(player)
     LoadoutService.InitPlayer(player)
@@ -301,7 +309,7 @@ local function InitPlayer(player: Player)
     player.CharacterAdded:Connect(function(char: Model)
         task.wait(0.2)
         CosmeticsService.ApplyCosmetics(player)
-        if Remotes.CurrentPhase.Value == "LobbyPhase" or eliminatedPlayers[player] then
+        if RaidProgression.ShouldSpawnInHideout(Remotes.CurrentPhase.Value, eliminatedPlayers[player] == true) then
             char:PivotTo(getHideoutSpawn(player))
         else
             char:PivotTo(CFrame.new(0, 3, -65))
@@ -653,16 +661,15 @@ Players.PlayerAdded:Connect(InitPlayer)
 Players.PlayerRemoving:Connect(function(player: Player)
     -- Если игрок вышел во время рейда с лутом, дропаем его на месте выхода для напарников
     local phase = Remotes.CurrentPhase.Value
-    if (phase == "LootPhase" or phase == "ExtractionPhase") and not isPlayerEliminated(player) then
+    local inv = LootService.GetInventory(player)
+    if inv and not isPlayerEliminated(player) and RaidProgression.ShouldDropLoot(phase, inv.Escaped, #inv.Items) then
         local char = player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
         local pos = hrp and hrp.Position or Vector3.new(0, 3, 0)
-        local inv = LootService.GetInventory(player)
-        if inv and #inv.Items > 0 then
-            LootService.HandlePlayerDeath(player, pos, true)
-        end
+        LootService.HandlePlayerDeath(player, pos, true)
     end
 
+    RoundController.OnPlayerRemoving(player)
     CoopService.ClearDowned(player)
     DataService.RemovePlayer(player)
 

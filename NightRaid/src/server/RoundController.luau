@@ -46,6 +46,7 @@ Lighting.GlobalShadows = false
 local activeNightEvent = NightEvents.None
 local raidStartRequested = false
 local extractingPlayers: { [Player]: number } = {}
+local raidParticipants: { [Player]: boolean } = {}
 local activeLootPositions: { Vector3 } = {}
 
 -- Dependencies
@@ -69,6 +70,11 @@ end
 
 function RoundController.InitFacility()
     -- Initial setup, map will be dynamically built per raid
+end
+
+function RoundController.OnPlayerRemoving(player: Player)
+    extractingPlayers[player] = nil
+    raidParticipants[player] = nil
 end
 
 local function SetFacilityLampsEmergency()
@@ -233,11 +239,14 @@ function RoundController.StartGameLoop()
             -- 2. ФАЗА СБОРА ЛУТА
             Remotes.CurrentPhase.Value = "LootPhase"
             CoopService.ResetAlert()
+            extractingPlayers = {}
+            raidParticipants = {}
 
             local selectedMap = MapConfigs.PickRandom()
             BuildRaidMap(selectedMap)
 
             for _, player in Players:GetPlayers() do
+                raidParticipants[player] = true
                 if player.Character then
                     player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
                 end
@@ -527,11 +536,19 @@ function RoundController.StartGameLoop()
                 end
             end
 
-            -- Завершение раунда: сброс серии тем, кто не эвакуировался
+            -- Завершение раунда: очистка временного состояния эвакуации и нокаута, сброс серии
+            extractingPlayers = {}
+            for _, player in Players:GetPlayers() do
+                CoopService.ClearDowned(player)
+            end
+
             local escapedCount = 0
             local eliminatedCount = 0
 
             for _, player in Players:GetPlayers() do
+                if not raidParticipants[player] then
+                    continue
+                end
                 local inv = LootService.GetInventory(player)
                 if inv and inv.Escaped then
                     escapedCount += 1
@@ -557,6 +574,8 @@ function RoundController.StartGameLoop()
                     end
                 end
             end
+
+            raidParticipants = {}
 
             AnalyticsService.OnRaidEnded(escapedCount, eliminatedCount, #Players:GetPlayers())
 

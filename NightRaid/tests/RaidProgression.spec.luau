@@ -153,6 +153,23 @@ expect("death during loot phase eliminates player", RaidProgression.ShouldElimin
 expect("death during extraction eliminates player", RaidProgression.ShouldEliminate("ExtractionPhase"), true)
 expect("death in lobby does not eliminate player", RaidProgression.ShouldEliminate("LobbyPhase"), false)
 
+-- Late-joiner and lifecycle state rules used by InitPlayer / RoundController.
+expect("late join during LootPhase marks player eliminated for current raid", RaidProgression.ShouldEliminateOnJoin("LootPhase"), true)
+expect("late join during ExtractionPhase marks player eliminated for current raid", RaidProgression.ShouldEliminateOnJoin("ExtractionPhase"), true)
+expect("join during LobbyPhase does not mark player eliminated", RaidProgression.ShouldEliminateOnJoin("LobbyPhase"), false)
+expect("late joiner in LootPhase spawns in hideout", RaidProgression.ShouldSpawnInHideout("LootPhase", true), true)
+expect("late joiner in ExtractionPhase spawns in hideout", RaidProgression.ShouldSpawnInHideout("ExtractionPhase", true), true)
+expect("active player in LootPhase does not spawn in hideout", RaidProgression.ShouldSpawnInHideout("LootPhase", false), false)
+expect("lobby player always spawns in hideout", RaidProgression.ShouldSpawnInHideout("LobbyPhase", false), true)
+
+-- Extraction participation invariants across Downed / Revived / Eliminated / Escaped.
+expect("active player can extract during ExtractionPhase", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, false, false), true)
+expect("downed player cannot extract", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, true, false), false)
+expect("revived player can extract again", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, false, false), true)
+expect("eliminated player cannot extract", RaidProgression.CanParticipateInExtraction("ExtractionPhase", true, false, false), false)
+expect("already escaped player cannot extract twice", RaidProgression.CanParticipateInExtraction("ExtractionPhase", false, false, true), false)
+expect("cannot extract during LootPhase", RaidProgression.CanParticipateInExtraction("LootPhase", false, false, false), false)
+
 -- Raid outcomes and streak boundaries.
 local raids, streak = RaidProgression.ApplyOutcome(10, 0, true)
 expect("successful raid increments total", raids, 11)
