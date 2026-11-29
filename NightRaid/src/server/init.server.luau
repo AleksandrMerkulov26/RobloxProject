@@ -510,7 +510,7 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
     if charges <= 0 then
         local inv = LootService.GetInventory(player)
         if inv then
-            Remotes.InventoryUpdated:FireClient(player, inv, "[!] Дымовые шашки закончились!")
+            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("OutOfSmokeCharges"))
         end
         return
     end
@@ -675,7 +675,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
             Remotes.InventoryUpdated:FireClient(
                 player,
                 {},
-                "Не удалось сохранить покупку. Средства возвращены."
+                Locale.Get("SavePurchaseFailed")
             )
             DataService.ReleasePurchaseLock(player)
             return

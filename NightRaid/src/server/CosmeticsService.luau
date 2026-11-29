@@ -78,7 +78,7 @@ local function notifySaveFailure(player: Player)
     Remotes.InventoryUpdated:FireClient(
         player,
         {},
-        "Не удалось сохранить изменение косметики. Изменения отменены."
+        Locale.Get("SaveCosmeticFailed")
     )
 end
 

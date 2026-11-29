@@ -128,7 +128,7 @@ local function BuildRaidMap(mapConfig: MapConfig)
                     for _, p in Players:GetPlayers() do
                         local pInv = LootService.GetInventory(p)
                         if pInv then
-                            Remotes.InventoryUpdated:FireClient(p, pInv, "🚨 ТРЕВОГА ХРАНИЛИЩА: ВЫЗВАНА ГРУППА ПЕРЕХВАТА!")
+                            Remotes.InventoryUpdated:FireClient(p, pInv, Locale.Get("VaultReinforcementsNotice"))
                         end
                     end
                 end
@@ -433,8 +433,9 @@ function RoundController.StartGameLoop()
                                     if itm.Id and (itm.Id == "Crown" or itm.Id == "GoldBar" or itm.Id == "DiamondNecklace" or itm.Id == "PrototypeLaser") then
                                         local unlockedNew = DataService.UnlockTrophy(player, itm.Id)
                                         if unlockedNew then
+                                            local trophyName = itm.NameKey and Locale.Get(itm.NameKey) or itm.Name
                                             Remotes.TrophiesUpdated:FireClient(player, DataService.GetTrophies(player))
-                                            Remotes.InventoryUpdated:FireClient(player, inv, string.format("★ НОВЫЙ ТРОФЕЙ В УБЕЖИЩЕ: %s!", itm.Name))
+                                            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format("NewTrophyUnlocked", trophyName))
                                         end
                                     end
                                 end
@@ -485,7 +486,7 @@ function RoundController.StartGameLoop()
                                         Remotes.InventoryUpdated:FireClient(
                                             player,
                                             inv,
-                                            "Награда начислена. Сохранение задерживается — повторяем попытку."
+                                            Locale.Get("ExtractionSaveDelayed")
                                         )
 
                                         task.spawn(function()

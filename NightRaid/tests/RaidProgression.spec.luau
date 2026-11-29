@@ -326,6 +326,7 @@ expect("cosmetics catalog contains items", #CosmeticsConfig.Items >= 4, true)
 expect("balaclava mask exists", CosmeticsConfig.GetItem("Balaclava") ~= nil, true)
 expect("oni cyber mask exists", CosmeticsConfig.GetItem("OniCyber") ~= nil, true)
 expect("neon grapple skin exists", CosmeticsConfig.GetItem("NeonGrapple") ~= nil, true)
+expect("cosmetic items include NameKey and DescKey", CosmeticsConfig.Items[1].NameKey ~= nil and CosmeticsConfig.Items[1].DescKey ~= nil, true)
 
 -- Daily contracts checks
 local dayNum = ContractService.GetDayNumber()

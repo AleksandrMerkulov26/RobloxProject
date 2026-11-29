@@ -43,7 +43,7 @@ function UpgradeService.Init()
                 Remotes.InventoryUpdated:FireClient(
                     player,
                     {},
-                    "Не удалось сохранить покупку. Средства возвращены."
+                    Locale.Get("SavePurchaseFailed")
                 )
                 DataService.ReleasePurchaseLock(player)
                 return

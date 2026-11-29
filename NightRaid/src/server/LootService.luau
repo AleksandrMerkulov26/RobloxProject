@@ -90,7 +90,7 @@ function LootService.ResetForRound(player: Player)
         inv.TotalWeight = 0
         inv.Items = {}
         inv.Escaped = false
-        Remotes.InventoryUpdated:FireClient(player, inv, "Новый рейд! Загляните к Скупщику в убежище.")
+        Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("RoundResetNotice"))
     end
 end
 
