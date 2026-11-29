@@ -460,7 +460,14 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
 end)
 
 Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
-    if Remotes.CurrentPhase.Value ~= "LootPhase" or eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
+    if player.Parent ~= Players or Remotes.CurrentPhase.Value ~= "LootPhase" then return end
+    if eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
+
+    -- Validate the character before consuming a charge or starting cooldown.
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid or humanoid.Health <= 0 then return end
 
     local charges = playerSmokeCharges[player] or 0
     if charges <= 0 then
@@ -472,12 +479,6 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
     end
 
     if not canPerformAction(player, "ThrowSmoke", 10.0) then return end
-    playerSmokeCharges[player] = charges - 1
-
-    local char = player.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid or humanoid.Health <= 0 then return end
 
     local spawnPos = hrp.Position + hrp.CFrame.LookVector * 10
     local smokeCloud = Instance.new("Part")
@@ -492,6 +493,7 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
     smokeCloud.Transparency = 0.35
     smokeCloud.CastShadow = false
     smokeCloud.Parent = smokesContainer
+    playerSmokeCharges[player] = charges - 1
 
     task.delay(7.0, function()
         if smokeCloud and smokeCloud.Parent then smokeCloud:Destroy() end
