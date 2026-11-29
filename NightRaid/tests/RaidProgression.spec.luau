@@ -559,11 +559,54 @@ expect("Docks player (-42.5, 42.5) Z projects to 225", dkPlayerZ, 225)
 expect("Docks guard (42.5, -42.5) X projects to 225", dkGuardX, 225)
 expect("Docks guard (42.5, -42.5) Z projects to 75", dkGuardZ, 75)
 
--- HideoutDecoConfig catalog & Locale key coverage.
+-- HideoutDecoConfig catalog, purchase validation, duplicate prevention, and rollback checks.
 expect("hideout decor catalog has 4 items", #HideoutDecoConfig.Items, 4)
 expect("NeonSign deco exists with cost 1000", HideoutDecoConfig.GetItem("NeonSign") and HideoutDecoConfig.GetItem("NeonSign").Cost, 1000)
 expect("GoldTrophyStand deco exists", HideoutDecoConfig.GetItem("GoldTrophyStand") ~= nil, true)
 expect("unknown deco returns nil", HideoutDecoConfig.GetItem("UnknownDeco"), nil)
+
+local decoNamesLocalized = true
+for _, deco in ipairs(HideoutDecoConfig.Items) do
+    if not allTranslations[deco.NameKey] or not allTranslations[deco.DescKey] or deco.Cost <= 0 then
+        decoNamesLocalized = false
+        break
+    end
+end
+expect("all hideout decos have positive cost and EN/RU localization", decoNamesLocalized, true)
+
+local ownedDecos = {}
+local canBuyDeco, remDecoCash = HideoutDecoConfig.CanPurchase(1500, ownedDecos, "NeonSign")
+expect("can buy unowned NeonSign with sufficient cash", canBuyDeco, true)
+expect("NeonSign purchase deducts exact cost 1000", remDecoCash, 500)
+
+ownedDecos["NeonSign"] = true
+local dupBuyDeco, dupDecoCash = HideoutDecoConfig.CanPurchase(5000, ownedDecos, "NeonSign")
+expect("cannot re-purchase already owned deco", dupBuyDeco, false)
+expect("re-purchase leaves cash untouched", dupDecoCash, 5000)
+
+local poorBuyDeco, poorDecoCash = HideoutDecoConfig.CanPurchase(500, ownedDecos, "ArmoredDoor")
+expect("cannot buy ArmoredDoor with insufficient funds", poorBuyDeco, false)
+expect("insufficient funds leaves cash untouched", poorDecoCash, 500)
+
+-- Simulated save failure rollback preserves previous cash and owned decos.
+local simCash = 3000
+local simOwned = { NeonSign = true }
+local prevCashSnap = simCash
+local prevOwnedSnap = { NeonSign = simOwned.NeonSign }
+local okBuy, nextCash = HideoutDecoConfig.CanPurchase(simCash, simOwned, "ArmoredDoor")
+expect("valid ArmoredDoor purchase pre-check passes", okBuy, true)
+simCash = nextCash
+simOwned["ArmoredDoor"] = true
+local saveOk = DataPersistenceLogic.ExecuteSaveWithRetry(1, function()
+    return false, "502", false
+end, nil)
+if not saveOk then
+    simCash = prevCashSnap
+    simOwned = prevOwnedSnap
+end
+expect("failed save rolls back cash to 3000", simCash, 3000)
+expect("failed save rolls back ArmoredDoor ownership", simOwned["ArmoredDoor"], nil)
+expect("failed save preserves prior NeonSign ownership", simOwned["NeonSign"], true)
 
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)

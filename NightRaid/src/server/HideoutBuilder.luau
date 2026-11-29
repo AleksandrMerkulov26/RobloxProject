@@ -269,12 +269,21 @@ function HideoutBuilder.UpdateDecos(userId: number, decos: { [string]: boolean }
     decoFolder.Parent = model
 
     if decos.NeonSign then
-        local glowBar = createPart(decoFolder, "Deco_NeonSign", Vector3.new(26, 0.5, 0.5), Vector3.new(x, y + 17, z - 25), Color3.fromRGB(0, 255, 190), Enum.Material.Neon, { canCollide = false })
-        local l = Instance.new("PointLight")
-        l.Color = Color3.fromRGB(0, 255, 190)
-        l.Range = 22
-        l.Brightness = 2
-        l.Parent = glowBar
+        local baseSign = model:FindFirstChild("NeonSign") :: Part?
+        if baseSign then
+            baseSign.Color = Color3.fromRGB(0, 255, 200)
+            local signLight = baseSign:FindFirstChild("DecoSignLight") :: PointLight?
+            if not signLight then
+                local l = Instance.new("PointLight")
+                l.Name = "DecoSignLight"
+                l.Color = Color3.fromRGB(0, 255, 200)
+                l.Range = 26
+                l.Brightness = 2.4
+                l.Parent = baseSign
+            end
+        end
+        createPart(decoFolder, "Deco_NeonEmblemL", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x - 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_NeonEmblemR", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x + 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
     end
 
     if decos.TacticalMap then
@@ -283,12 +292,25 @@ function HideoutBuilder.UpdateDecos(userId: number, decos: { [string]: boolean }
     end
 
     if decos.ArmoredDoor then
-        createPart(decoFolder, "Deco_ArmoredDoorFrame", Vector3.new(12, 12, 1.5), Vector3.new(x, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
-        createPart(decoFolder, "Deco_ArmoredDoorTrim", Vector3.new(12.4, 0.6, 1.8), Vector3.new(x, y + 14, z + 26), Color3.fromRGB(240, 170, 40), Enum.Material.Metal)
+        -- Open central blast-door frame (10-stud wide x 12-stud tall passage from y+2 to y+14)
+        createPart(decoFolder, "Deco_ArmoredDoorPillarL", Vector3.new(2, 12, 1.5), Vector3.new(x - 6, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorPillarR", Vector3.new(2, 12, 1.5), Vector3.new(x + 6, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorLintel", Vector3.new(14, 2, 1.5), Vector3.new(x, y + 15, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorTrim", Vector3.new(14.4, 0.5, 1.8), Vector3.new(x, y + 16.25, z + 26), Color3.fromRGB(240, 170, 40), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_ArmoredDoorLightL", Vector3.new(0.4, 1.2, 0.2), Vector3.new(x - 6, y + 10, z + 25.15), Color3.fromRGB(0, 255, 140), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_ArmoredDoorLightR", Vector3.new(0.4, 1.2, 0.2), Vector3.new(x + 6, y + 10, z + 25.15), Color3.fromRGB(0, 255, 140), Enum.Material.Neon, { canCollide = false })
     end
 
     if decos.GoldTrophyStand then
-        createPart(decoFolder, "Deco_GoldTrophyTrim", Vector3.new(30, 0.35, 4.2), Vector3.new(x, y + 1.6, z - 21), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        -- Positioned cleanly above the y+2 foundation top, framing all 4 pedestals (z-22.5..z-19.5, x-13.5..x+13.5)
+        local frontTrim = createPart(decoFolder, "Deco_GoldTrophyFrontTrim", Vector3.new(30, 0.4, 1.2), Vector3.new(x, y + 2.2, z - 18.8), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_GoldTrophySideL", Vector3.new(1.0, 0.4, 4.4), Vector3.new(x - 14.5, y + 2.2, z - 20.4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_GoldTrophySideR", Vector3.new(1.0, 0.4, 4.4), Vector3.new(x + 14.5, y + 2.2, z - 20.4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        local trimLight = Instance.new("PointLight")
+        trimLight.Color = Color3.fromRGB(255, 215, 80)
+        trimLight.Range = 16
+        trimLight.Brightness = 1.2
+        trimLight.Parent = frontTrim
     end
 end
 

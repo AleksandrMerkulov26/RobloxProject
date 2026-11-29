@@ -44,4 +44,18 @@ function HideoutDecoConfig.GetItem(id: string): DecoItem?
     return nil
 end
 
+function HideoutDecoConfig.CanPurchase(playerCash: number, ownedDecos: { [string]: boolean }, decoId: string): (boolean, number)
+    local item = HideoutDecoConfig.GetItem(decoId)
+    if not item then
+        return false, playerCash
+    end
+    if ownedDecos[decoId] == true then
+        return false, playerCash
+    end
+    if type(playerCash) ~= "number" or playerCash ~= playerCash or playerCash < item.Cost then
+        return false, playerCash
+    end
+    return true, playerCash - item.Cost
+end
+
 return HideoutDecoConfig

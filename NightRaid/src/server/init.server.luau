@@ -660,7 +660,8 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     end
 
     local currentDecos = DataService.GetHideoutDecos(player)
-    if currentDecos[decoId] then
+    local canBuy, newCash = HideoutDecoConfig.CanPurchase(cash.Value, currentDecos, decoId)
+    if not canBuy then
         DataService.ReleasePurchaseLock(player)
         return
     end
@@ -669,7 +670,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     local previousDecos = table.clone(currentDecos)
     local unlocked = DataService.UnlockHideoutDeco(player, decoId)
     if unlocked then
-        cash.Value -= price
+        cash.Value = newCash
         if DataService.IsPersistenceAvailable() and not DataService.SavePlayerData(player, true) then
             cash.Value = previousCash
             DataService.SetHideoutDecos(player, previousDecos)
