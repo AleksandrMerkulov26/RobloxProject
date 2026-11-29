@@ -727,9 +727,9 @@ end
 -- Корректное завершение работы сервера
 game:BindToClose(function()
     AnalyticsService.Flush()
+    local deadline = os.clock() + 25
     local playersToSave = Players:GetPlayers()
     local pending = #playersToSave
-    if pending == 0 then return end
 
     for _, player in playersToSave do
         task.spawn(function()
@@ -742,7 +742,6 @@ game:BindToClose(function()
         end)
     end
 
-    local deadline = os.clock() + 25
     while pending > 0 and os.clock() < deadline do
         task.wait(0.1)
     end
