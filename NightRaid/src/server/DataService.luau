@@ -591,6 +591,18 @@ end
 
 local function finalizePlayerRemoval(player: Player)
     local saved = DataService.SavePlayerData(player)
+    if not saved and playerSaveInProgress[player] then
+        -- SavePlayerData can time out while another DataStore request is still running.
+        -- Keep the profile state intact until that request finishes, then retry final save.
+        task.spawn(function()
+            while playerSaveInProgress[player] do
+                task.wait(0.1)
+            end
+            finalizePlayerRemoval(player)
+        end)
+        return
+    end
+
     if saved then
         releaseSessionLock(player)
     else
