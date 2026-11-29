@@ -15,11 +15,41 @@ end
 -- MapConfigs is data-only for these tests, but its module constructs Roblox
 -- value types at load time. Provide minimal deterministic stand-ins.
 if not Vector3 then
-    Vector3 = {
-        new = function(x, y, z)
-            return { X = x, Y = y, Z = z }
+    local Vector3MT
+    Vector3MT = {
+        __sub = function(a, b)
+            return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+        end,
+        __add = function(a, b)
+            return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+        end,
+        __mul = function(a, s)
+            if type(a) == "number" then
+                return Vector3.new(s.X * a, s.Y * a, s.Z * a)
+            end
+            return Vector3.new(a.X * s, a.Y * s, a.Z * s)
+        end,
+        __index = function(self, k)
+            if k == "Magnitude" then
+                return math.sqrt(self.X * self.X + self.Y * self.Y + self.Z * self.Z)
+            elseif k == "Unit" then
+                local m = math.sqrt(self.X * self.X + self.Y * self.Y + self.Z * self.Z)
+                if m == 0 then return Vector3.new(0, 0, 0) end
+                return Vector3.new(self.X / m, self.Y / m, self.Z / m)
+            elseif k == "Dot" then
+                return function(v1, v2)
+                    return v1.X * v2.X + v1.Y * v2.Y + v1.Z * v2.Z
+                end
+            end
+            return nil
         end,
     }
+    Vector3 = {
+        new = function(x, y, z)
+            return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3MT)
+        end,
+    }
+    Vector3.zero = Vector3.new(0, 0, 0)
 end
 
 if not Enum then
@@ -302,6 +332,21 @@ local contracts = ContractService.GetDailyContracts()
 expect("daily contracts returns 3 entries", #contracts, 3)
 expect("first contract has reward", contracts[1].RewardCash > 0, true)
 expect("first contract has target", contracts[1].TargetAmount > 0, true)
+
+-- Stealth detection, smoke blocking, noise, and taser range checks.
+local guardPos = Vector3.new(0, 3, 0)
+local guardForward = Vector3.new(0, 0, -1)
+expect("guard detects player directly ahead", LootLogic.IsPlayerDetected(guardPos, guardForward, Vector3.new(0, 3, -25), 55, 0.35, 12), true)
+expect("guard ignores player outside FOV cone", LootLogic.IsPlayerDetected(guardPos, guardForward, Vector3.new(25, 3, 0), 55, 0.35, 12), false)
+expect("guard ignores player beyond view distance", LootLogic.IsPlayerDetected(guardPos, guardForward, Vector3.new(0, 3, -70), 55, 0.35, 12), false)
+expect("guard rear sense detects close player behind", LootLogic.IsPlayerDetected(guardPos, guardForward, Vector3.new(0, 3, 8), 55, 0.35, 12), true)
+expect("smoke cloud between guard and player blocks vision", LootLogic.IsVisionBlockedBySmoke({ Vector3.new(0, 3, -12) }, guardPos, Vector3.new(0, 3, -25), 14), true)
+expect("distant smoke cloud does not block vision", LootLogic.IsVisionBlockedBySmoke({ Vector3.new(0, 3, -20) }, guardPos, Vector3.new(50, 3, 50), 14), false)
+expect("noise within radius is audible", LootLogic.IsNoiseAudible(guardPos, Vector3.new(20, 3, 0), 40), true)
+expect("noise outside radius is not audible", LootLogic.IsNoiseAudible(guardPos, Vector3.new(50, 3, 0), 40), false)
+expect("taser hits within range", LootLogic.CanTaserHit(Vector3.zero, Vector3.new(0, 0, 25), 45), true)
+expect("taser misses out of range", LootLogic.CanTaserHit(Vector3.zero, Vector3.new(0, 0, 60), 45), false)
+expect("NaN raid stats normalize safely to zero", RaidProgression.NormalizeStats(0/0, 0/0).Raids, 0)
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
