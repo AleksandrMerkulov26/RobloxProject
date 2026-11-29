@@ -659,6 +659,53 @@ expect("client sync does not receive other player's GoldTrophyStand", clientRece
 local canRepurchaseAfterSync = HideoutDecoConfig.CanPurchase(5000, clientReceivedDecos or {}, "TacticalMap")
 expect("synced owned deco cannot be purchased again", canRepurchaseAfterSync, false)
 
+-- Two-player per-player persistence isolation in Studio:
+-- Scenario 1: Player A loads persistent profile, then Player B hits DataStore error.
+local storeReady = true
+local decA = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, true, true)
+local playerAState = {
+    Loaded = decA.Loaded,
+    SessionOnly = decA.SessionOnly,
+    Token = decA.SessionOnly and nil or "tok-A",
+}
+local decB = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, false, false)
+local playerBState = {
+    Loaded = decB.Loaded,
+    SessionOnly = decB.SessionOnly,
+    Token = decB.SessionOnly and nil or "tok-B",
+}
+
+expect("Player A remains persistent after Player B DataStore failure", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerAState.SessionOnly, playerAState.Token ~= nil), true)
+expect("Player A can still attempt persistent save", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerAState.Loaded, playerAState.SessionOnly, playerAState.Token), true)
+expect("Player B is isolated in session-only mode", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerBState.SessionOnly, playerBState.Token ~= nil), false)
+expect("Player B does not attempt DataStore save", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerBState.Loaded, playerBState.SessionOnly, playerBState.Token), false)
+
+-- Player A saves via ExecuteSaveWithRetry and releases lock while Player B stays session-only.
+local playerASaveAttempts = 0
+local playerAReleasedLock = false
+if DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerAState.Loaded, playerAState.SessionOnly, playerAState.Token) then
+    local savedA = DataPersistenceLogic.ExecuteSaveWithRetry(3, function()
+        playerASaveAttempts += 1
+        return true, { _SessionLock = { Token = playerAState.Token, ExpiresAt = 999 } }, false
+    end, nil)
+    if savedA then
+        playerAReleasedLock = true
+        playerAState.Token = nil
+    end
+end
+expect("Player A saved persistently after Player B error", playerASaveAttempts, 1)
+expect("Player A released session lock on leave", playerAReleasedLock, true)
+
+-- Scenario 2 (reverse): Player B fails first, then Player C joins and succeeds.
+local decC = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, true, true)
+local playerCState = {
+    Loaded = decC.Loaded,
+    SessionOnly = decC.SessionOnly,
+    Token = decC.SessionOnly and nil or "tok-C",
+}
+expect("Player B failure does not disable persistence for Player C", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerCState.SessionOnly, playerCState.Token ~= nil), true)
+expect("Player C can save persistently", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerCState.Loaded, playerCState.SessionOnly, playerCState.Token), true)
+
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)
 expect("out-of-bounds negative Z clamps to 0", oobNegZ, 0)

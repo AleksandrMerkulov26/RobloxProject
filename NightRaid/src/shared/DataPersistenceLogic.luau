@@ -105,4 +105,31 @@ function DataPersistenceLogic.ResolveLoadDecision(
     return { Loaded = true, SessionOnly = false, PersistenceAvailable = true }
 end
 
+function DataPersistenceLogic.IsPlayerPersistenceAvailable(
+    dataStoreReady: boolean,
+    isSessionOnly: boolean,
+    hasSessionToken: boolean
+): boolean
+    if isSessionOnly then
+        return false
+    end
+    if hasSessionToken then
+        return true
+    end
+    return dataStoreReady
+end
+
+function DataPersistenceLogic.CanAttemptPersistentSave(
+    dataStoreReady: boolean,
+    isDataLoaded: boolean,
+    isSessionOnly: boolean,
+    sessionToken: string?
+): boolean
+    return dataStoreReady
+        and isDataLoaded
+        and not isSessionOnly
+        and type(sessionToken) == "string"
+        and sessionToken ~= ""
+end
+
 return DataPersistenceLogic

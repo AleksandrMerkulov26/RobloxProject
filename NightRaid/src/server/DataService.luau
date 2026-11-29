@@ -15,7 +15,6 @@ local DataService = {}
 local TEST_MODE = RunService:IsStudio()
 local PlayerDataStore = nil
 local dataStoreAvailable = false
-local persistenceDisabledInStudio = false
 
 local dsSuccess = pcall(function()
     local dataStoreName = TEST_MODE and "PlayerProgress_Test_v1" or "PlayerProgress_v3"
@@ -197,10 +196,14 @@ function DataService.WaitForPurchaseCompletion(player: Player, timeoutSeconds: n
     return true
 end
 
--- Studio may intentionally run without persistent DataStore access.
-function DataService.IsPersistenceAvailable(): boolean
-    if TEST_MODE and persistenceDisabledInStudio then
-        return false
+-- Studio may intentionally run without persistent DataStore access per player.
+function DataService.IsPersistenceAvailable(player: Player?): boolean
+    if player then
+        return DataPersistenceLogic.IsPlayerPersistenceAvailable(
+            dataStoreAvailable and PlayerDataStore ~= nil,
+            playerSessionOnlyMode[player] == true,
+            sessionTokens[player] ~= nil
+        )
     end
     return dataStoreAvailable and PlayerDataStore ~= nil
 end
@@ -408,14 +411,13 @@ function DataService.LoadPlayerData(player: Player): boolean
         end
     end)
 
-    local hasDataStoreObj = dataStoreAvailable and PlayerDataStore ~= nil and not (TEST_MODE and persistenceDisabledInStudio)
+    local hasDataStoreObj = dataStoreAvailable and PlayerDataStore ~= nil
     if hasDataStoreObj then
         local key = "Player_" .. player.UserId
         local lockCallOk, lockAcquired = acquireSessionLock(player, key)
         local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, true, lockCallOk, lockAcquired)
 
         if decision.SessionOnly then
-            persistenceDisabledInStudio = true
             playerSessionOnlyMode[player] = true
             playerDataLoaded[player] = true
             warn("[DataService] Studio DataStore API unavailable; running session-only in-memory profile for " .. player.Name)
@@ -516,7 +518,6 @@ function DataService.LoadPlayerData(player: Player): boolean
         local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, false, false, false)
         if decision.SessionOnly then
             -- Studio can continue with session-only data if DataStore access is unavailable.
-            persistenceDisabledInStudio = true
             playerSessionOnlyMode[player] = true
             playerDataLoaded[player] = true
             warn("[DataService] Studio session is running without DataStore persistence (session-only memory).")
@@ -534,7 +535,7 @@ function DataService.LoadPlayerData(player: Player): boolean
 end
 
 function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): boolean
-    if playerSessionOnlyMode[player] or (TEST_MODE and persistenceDisabledInStudio) then
+    if playerSessionOnlyMode[player] then
         return false
     end
     if not dataStoreAvailable or not PlayerDataStore then return false end
@@ -558,14 +559,14 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         return false
     end
 
-    if not playerDataLoaded[player] then
-        warn(string.format("[DataService] Skipping save for %s: data was not loaded successfully.", player.Name))
-        return false
-    end
-
     local sessionToken = sessionTokens[player]
-    if not sessionToken then
-        warn(string.format("[DataService] Skipping save for %s: this server no longer owns the profile session.", player.Name))
+    if not DataPersistenceLogic.CanAttemptPersistentSave(
+        dataStoreAvailable and PlayerDataStore ~= nil,
+        playerDataLoaded[player] == true,
+        playerSessionOnlyMode[player] == true,
+        sessionToken
+    ) then
+        warn(string.format("[DataService] Skipping save for %s: persistent session unavailable or not loaded.", player.Name))
         return false
     end
 
