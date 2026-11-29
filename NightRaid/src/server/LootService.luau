@@ -39,6 +39,9 @@ export type InventoryData = {
 }
 
 local playerInventories: { [Player]: InventoryData } = {}
+-- A player can leave at the same moment their character dies. Guard the
+-- inventory transition so the same carried loot cannot be spawned twice.
+local handledDeaths: { [Player]: boolean } = setmetatable({}, { __mode = "k" })
 
 -- Forward references set by other services if needed
 local getEffectiveMaxWeightFn: ((player: Player) -> number)?
@@ -63,6 +66,7 @@ function LootService.GetInventory(player: Player): InventoryData?
 end
 
 function LootService.InitPlayer(player: Player)
+    handledDeaths[player] = nil
     playerInventories[player] = {
         TotalValue = 0,
         TotalWeight = 0,
@@ -73,11 +77,13 @@ end
 
 function LootService.RemovePlayer(player: Player)
     playerInventories[player] = nil
+    handledDeaths[player] = nil
 end
 
 function LootService.ResetForRound(player: Player)
     local inv = playerInventories[player]
     if inv then
+        handledDeaths[player] = nil
         inv.TotalValue = 0
         inv.TotalWeight = 0
         inv.Items = {}
@@ -191,7 +197,11 @@ end
 
 function LootService.HandlePlayerDeath(player: Player, deathPosition: Vector3, shouldDropLoot: boolean)
     local inv = playerInventories[player]
-    if not inv then return end
+    if not inv or handledDeaths[player] then return end
+
+    -- Mark before spawning world loot; subsequent death/disconnect callbacks
+    -- must not create a second copy of the same inventory.
+    handledDeaths[player] = true
 
     if shouldDropLoot and #inv.Items > 0 then
         local droppedItems = LootLogic.GetDeathDropItems(inv.Items)
