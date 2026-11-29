@@ -105,6 +105,13 @@ function DataPersistenceLogic.ResolveLoadDecision(
     return { Loaded = true, SessionOnly = false, PersistenceAvailable = true }
 end
 
+function DataPersistenceLogic.ResolveReadFailureDecision(isStudio: boolean): LoadDecision
+    if isStudio then
+        return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+    end
+    return { Loaded = false, SessionOnly = false, PersistenceAvailable = false }
+end
+
 function DataPersistenceLogic.IsPlayerPersistenceAvailable(
     dataStoreReady: boolean,
     isSessionOnly: boolean,
