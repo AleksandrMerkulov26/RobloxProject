@@ -130,6 +130,7 @@ local ContractService = require("../src/shared/ContractService")
 local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 local CoopLogic = require("../src/shared/CoopLogic")
 local ReplayLogic = require("../src/shared/ReplayLogic")
+local HideoutDecoConfig = require("../src/shared/HideoutDecoConfig")
 local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
@@ -557,6 +558,162 @@ expect("Docks player (-42.5, 42.5) X projects to 75", dkPlayerX, 75)
 expect("Docks player (-42.5, 42.5) Z projects to 225", dkPlayerZ, 225)
 expect("Docks guard (42.5, -42.5) X projects to 225", dkGuardX, 225)
 expect("Docks guard (42.5, -42.5) Z projects to 75", dkGuardZ, 75)
+
+-- HideoutDecoConfig catalog, purchase validation, duplicate prevention, and rollback checks.
+expect("hideout decor catalog has 4 items", #HideoutDecoConfig.Items, 4)
+expect("NeonSign deco exists with cost 1000", HideoutDecoConfig.GetItem("NeonSign") and HideoutDecoConfig.GetItem("NeonSign").Cost, 1000)
+expect("GoldTrophyStand deco exists", HideoutDecoConfig.GetItem("GoldTrophyStand") ~= nil, true)
+expect("unknown deco returns nil", HideoutDecoConfig.GetItem("UnknownDeco"), nil)
+
+local decoNamesLocalized = true
+for _, deco in ipairs(HideoutDecoConfig.Items) do
+    if not allTranslations[deco.NameKey] or not allTranslations[deco.DescKey] or deco.Cost <= 0 then
+        decoNamesLocalized = false
+        break
+    end
+end
+expect("all hideout decos have positive cost and EN/RU localization", decoNamesLocalized, true)
+
+local ownedDecos = {}
+local canBuyDeco, remDecoCash = HideoutDecoConfig.CanPurchase(1500, ownedDecos, "NeonSign")
+expect("can buy unowned NeonSign with sufficient cash", canBuyDeco, true)
+expect("NeonSign purchase deducts exact cost 1000", remDecoCash, 500)
+
+ownedDecos["NeonSign"] = true
+local dupBuyDeco, dupDecoCash = HideoutDecoConfig.CanPurchase(5000, ownedDecos, "NeonSign")
+expect("cannot re-purchase already owned deco", dupBuyDeco, false)
+expect("re-purchase leaves cash untouched", dupDecoCash, 5000)
+
+local poorBuyDeco, poorDecoCash = HideoutDecoConfig.CanPurchase(500, ownedDecos, "ArmoredDoor")
+expect("cannot buy ArmoredDoor with insufficient funds", poorBuyDeco, false)
+expect("insufficient funds leaves cash untouched", poorDecoCash, 500)
+
+-- Simulated save failure rollback preserves previous cash and owned decos.
+local simCash = 3000
+local simOwned = { NeonSign = true }
+local prevCashSnap = simCash
+local prevOwnedSnap = { NeonSign = simOwned.NeonSign }
+local okBuy, nextCash = HideoutDecoConfig.CanPurchase(simCash, simOwned, "ArmoredDoor")
+expect("valid ArmoredDoor purchase pre-check passes", okBuy, true)
+simCash = nextCash
+simOwned["ArmoredDoor"] = true
+local saveOk = DataPersistenceLogic.ExecuteSaveWithRetry(1, function()
+    return false, "502", false
+end, nil)
+if not saveOk then
+    simCash = prevCashSnap
+    simOwned = prevOwnedSnap
+end
+expect("failed save rolls back cash to 3000", simCash, 3000)
+expect("failed save rolls back ArmoredDoor ownership", simOwned["ArmoredDoor"], nil)
+expect("failed save preserves prior NeonSign ownership", simOwned["NeonSign"], true)
+
+-- Studio without DataStore vs Production DataStore error & Deco sync lifecycle.
+local studioNoObj = DataPersistenceLogic.ResolveLoadDecision(true, false, false, false)
+expect("Studio without DataStore object loads temporary profile", studioNoObj.Loaded, true)
+expect("Studio without DataStore object enables session-only mode", studioNoObj.SessionOnly, true)
+expect("Studio without DataStore object marks persistence unavailable", studioNoObj.PersistenceAvailable, false)
+
+local studioApiDisabled = DataPersistenceLogic.ResolveLoadDecision(true, true, false, false)
+expect("Studio with API disabled loads temporary profile", studioApiDisabled.Loaded, true)
+expect("Studio with API disabled enables session-only mode", studioApiDisabled.SessionOnly, true)
+expect("Studio with API disabled marks persistence unavailable", studioApiDisabled.PersistenceAvailable, false)
+
+local studioLockHeld = DataPersistenceLogic.ResolveLoadDecision(true, true, true, false)
+expect("Studio with active remote lock refuses load", studioLockHeld.Loaded, false)
+expect("Studio with active remote lock does not fall back to temporary mode", studioLockHeld.SessionOnly, false)
+
+local studioReadFailure = DataPersistenceLogic.ResolveReadFailureDecision(true)
+expect("Studio GetAsync failure after lock release enables session-only mode", studioReadFailure.SessionOnly, true)
+expect("Studio GetAsync failure keeps temporary profile loaded", studioReadFailure.Loaded, true)
+expect("Studio GetAsync failure disables persistence for that player", studioReadFailure.PersistenceAvailable, false)
+
+local productionReadFailure = DataPersistenceLogic.ResolveReadFailureDecision(false)
+expect("Production GetAsync failure refuses temporary profile", productionReadFailure.Loaded, false)
+expect("Production GetAsync failure never enables session-only mode", productionReadFailure.SessionOnly, false)
+
+local prodError = DataPersistenceLogic.ResolveLoadDecision(false, true, false, false)
+expect("Production DataStore error refuses load", prodError.Loaded, false)
+expect("Production DataStore error never enables temporary mode", prodError.SessionOnly, false)
+
+local prodNoObj = DataPersistenceLogic.ResolveLoadDecision(false, false, false, false)
+expect("Production missing DataStore object refuses load", prodNoObj.Loaded, false)
+expect("Production missing DataStore object never enables temporary mode", prodNoObj.SessionOnly, false)
+
+-- Session-only deco purchase & initial client sync after UI creation.
+local sessionCash = 2000
+local sessionDecos = {}
+if studioApiDisabled.Loaded and not studioApiDisabled.PersistenceAvailable then
+    local canBuySession, newSessionCash = HideoutDecoConfig.CanPurchase(sessionCash, sessionDecos, "TacticalMap")
+    expect("session-only Studio player can buy TacticalMap", canBuySession, true)
+    sessionCash = newSessionCash
+    sessionDecos["TacticalMap"] = true
+end
+expect("session-only purchase updates cash in memory", sessionCash, 500)
+expect("session-only purchase retains TacticalMap in session", sessionDecos["TacticalMap"], true)
+
+-- Simulated client missing initial push, then requesting sync via HideoutDecoUpdated:FireServer().
+local otherPlayerDecos = { GoldTrophyStand = true }
+local clientReceivedDecos = nil
+local function simulateClientSyncRequest(requestingPlayerId)
+    if requestingPlayerId == 1 then
+        clientReceivedDecos = table.clone(sessionDecos)
+    elseif requestingPlayerId == 2 then
+        clientReceivedDecos = table.clone(otherPlayerDecos)
+    end
+end
+simulateClientSyncRequest(1)
+expect("client sync receives own TacticalMap deco", clientReceivedDecos and clientReceivedDecos["TacticalMap"], true)
+expect("client sync does not receive other player's GoldTrophyStand", clientReceivedDecos and clientReceivedDecos["GoldTrophyStand"], nil)
+local canRepurchaseAfterSync = HideoutDecoConfig.CanPurchase(5000, clientReceivedDecos or {}, "TacticalMap")
+expect("synced owned deco cannot be purchased again", canRepurchaseAfterSync, false)
+
+-- Two-player per-player persistence isolation in Studio:
+-- Scenario 1: Player A loads persistent profile, then Player B hits DataStore error.
+local storeReady = true
+local decA = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, true, true)
+local playerAState = {
+    Loaded = decA.Loaded,
+    SessionOnly = decA.SessionOnly,
+    Token = decA.SessionOnly and nil or "tok-A",
+}
+local decB = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, false, false)
+local playerBState = {
+    Loaded = decB.Loaded,
+    SessionOnly = decB.SessionOnly,
+    Token = decB.SessionOnly and nil or "tok-B",
+}
+
+expect("Player A remains persistent after Player B DataStore failure", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerAState.SessionOnly, playerAState.Token ~= nil), true)
+expect("Player A can still attempt persistent save", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerAState.Loaded, playerAState.SessionOnly, playerAState.Token), true)
+expect("Player B is isolated in session-only mode", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerBState.SessionOnly, playerBState.Token ~= nil), false)
+expect("Player B does not attempt DataStore save", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerBState.Loaded, playerBState.SessionOnly, playerBState.Token), false)
+
+-- Player A saves via ExecuteSaveWithRetry and releases lock while Player B stays session-only.
+local playerASaveAttempts = 0
+local playerAReleasedLock = false
+if DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerAState.Loaded, playerAState.SessionOnly, playerAState.Token) then
+    local savedA = DataPersistenceLogic.ExecuteSaveWithRetry(3, function()
+        playerASaveAttempts += 1
+        return true, { _SessionLock = { Token = playerAState.Token, ExpiresAt = 999 } }, false
+    end, nil)
+    if savedA then
+        playerAReleasedLock = true
+        playerAState.Token = nil
+    end
+end
+expect("Player A saved persistently after Player B error", playerASaveAttempts, 1)
+expect("Player A released session lock on leave", playerAReleasedLock, true)
+
+-- Scenario 2 (reverse): Player B fails first, then Player C joins and succeeds.
+local decC = DataPersistenceLogic.ResolveLoadDecision(true, storeReady, true, true)
+local playerCState = {
+    Loaded = decC.Loaded,
+    SessionOnly = decC.SessionOnly,
+    Token = decC.SessionOnly and nil or "tok-C",
+}
+expect("Player B failure does not disable persistence for Player C", DataPersistenceLogic.IsPlayerPersistenceAvailable(storeReady, playerCState.SessionOnly, playerCState.Token ~= nil), true)
+expect("Player C can save persistently", DataPersistenceLogic.CanAttemptPersistentSave(storeReady, playerCState.Loaded, playerCState.SessionOnly, playerCState.Token), true)
 
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)

@@ -128,6 +128,9 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     model.Name = "Hideout_" .. tostring(userId)
     model:SetAttribute("OwnerUserId", userId)
     model:SetAttribute("Level", savedData.Level or 1)
+    model:SetAttribute("OriginX", plotPosition.X)
+    model:SetAttribute("OriginY", plotPosition.Y)
+    model:SetAttribute("OriginZ", plotPosition.Z)
 
     local hideouts = workspace:FindFirstChild("Hideouts")
     if not hideouts then
@@ -240,8 +243,75 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     prompt.RequiresLineOfSight = false
     prompt.Parent = counter
 
+    HideoutBuilder.UpdateDecos(userId, savedData.Decos or {})
+
     local spawnCFrame = CFrame.new(x, y + 5, z + 20)
     return model, spawnCFrame, prompt, stationPrompts
+end
+
+function HideoutBuilder.UpdateDecos(userId: number, decos: { [string]: boolean })
+    local hideouts = workspace:FindFirstChild("Hideouts")
+    local model = hideouts and hideouts:FindFirstChild("Hideout_" .. tostring(userId))
+    if not model then return end
+
+    local x = model:GetAttribute("OriginX") :: number?
+    local y = model:GetAttribute("OriginY") :: number?
+    local z = model:GetAttribute("OriginZ") :: number?
+    if not x or not y or not z then return end
+
+    local existingFolder = model:FindFirstChild("HideoutDecos")
+    if existingFolder then
+        existingFolder:Destroy()
+    end
+
+    local decoFolder = Instance.new("Folder")
+    decoFolder.Name = "HideoutDecos"
+    decoFolder.Parent = model
+
+    if decos.NeonSign then
+        local baseSign = model:FindFirstChild("NeonSign") :: Part?
+        if baseSign then
+            baseSign.Color = Color3.fromRGB(0, 255, 200)
+            local signLight = baseSign:FindFirstChild("DecoSignLight") :: PointLight?
+            if not signLight then
+                local l = Instance.new("PointLight")
+                l.Name = "DecoSignLight"
+                l.Color = Color3.fromRGB(0, 255, 200)
+                l.Range = 26
+                l.Brightness = 2.4
+                l.Parent = baseSign
+            end
+        end
+        createPart(decoFolder, "Deco_NeonEmblemL", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x - 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_NeonEmblemR", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x + 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
+    end
+
+    if decos.TacticalMap then
+        createPart(decoFolder, "Deco_TacticalMapBase", Vector3.new(8, 2.2, 6), Vector3.new(x, y + 3.1, z + 2), COLORS.dark, Enum.Material.Metal)
+        createPart(decoFolder, "Deco_TacticalMapHolo", Vector3.new(7, 0.2, 5), Vector3.new(x, y + 4.3, z + 2), Color3.fromRGB(60, 210, 255), Enum.Material.Neon, { canCollide = false })
+    end
+
+    if decos.ArmoredDoor then
+        -- Open central blast-door frame (10-stud wide x 12-stud tall passage from y+2 to y+14)
+        createPart(decoFolder, "Deco_ArmoredDoorPillarL", Vector3.new(2, 12, 1.5), Vector3.new(x - 6, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorPillarR", Vector3.new(2, 12, 1.5), Vector3.new(x + 6, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorLintel", Vector3.new(14, 2, 1.5), Vector3.new(x, y + 15, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorTrim", Vector3.new(14.4, 0.5, 1.8), Vector3.new(x, y + 16.25, z + 26), Color3.fromRGB(240, 170, 40), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_ArmoredDoorLightL", Vector3.new(0.4, 1.2, 0.2), Vector3.new(x - 6, y + 10, z + 25.15), Color3.fromRGB(0, 255, 140), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_ArmoredDoorLightR", Vector3.new(0.4, 1.2, 0.2), Vector3.new(x + 6, y + 10, z + 25.15), Color3.fromRGB(0, 255, 140), Enum.Material.Neon, { canCollide = false })
+    end
+
+    if decos.GoldTrophyStand then
+        -- Positioned cleanly above the y+2 foundation top, framing all 4 pedestals (z-22.5..z-19.5, x-13.5..x+13.5)
+        local frontTrim = createPart(decoFolder, "Deco_GoldTrophyFrontTrim", Vector3.new(30, 0.4, 1.2), Vector3.new(x, y + 2.2, z - 18.8), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_GoldTrophySideL", Vector3.new(1.0, 0.4, 4.4), Vector3.new(x - 14.5, y + 2.2, z - 20.4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        createPart(decoFolder, "Deco_GoldTrophySideR", Vector3.new(1.0, 0.4, 4.4), Vector3.new(x + 14.5, y + 2.2, z - 20.4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+        local trimLight = Instance.new("PointLight")
+        trimLight.Color = Color3.fromRGB(255, 215, 80)
+        trimLight.Range = 16
+        trimLight.Brightness = 1.2
+        trimLight.Parent = frontTrim
+    end
 end
 
 function HideoutBuilder.UpdateTrophy(userId: number, trophyId: string)

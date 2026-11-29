@@ -271,6 +271,19 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["SettingsVolumeOff"] = { en = "Mute (0%)", ru = "Без звука (0%)" },
     ["SettingsVolumeLow"] = { en = "50%", ru = "50%" },
     ["SettingsVolumeFull"] = { en = "100%", ru = "100%" },
+
+    -- Hideout Decor
+    ["MarketTabUpgrades"] = { en = "UPGRADES", ru = "АПГРЕЙДЫ" },
+    ["MarketTabDecor"] = { en = "HIDEOUT DECOR", ru = "ДЕКОР БАЗЫ" },
+    ["DecoOwned"] = { en = "OWNED", ru = "КУПЛЕНО" },
+    ["Deco_NeonSign_Name"] = { en = "Syndicate Neon Banner", ru = "Неоновая вывеска Синдиката" },
+    ["Deco_NeonSign_Desc"] = { en = "Illuminates your hideout with an electric syndicate emblem.", ru = "Освещает убежище фирменной неоновой вывеской." },
+    ["Deco_TacticalMap_Name"] = { en = "Holographic War Table", ru = "Тактическая голокарта" },
+    ["Deco_TacticalMap_Desc"] = { en = "Displays a glowing facility blueprint in the center of your den.", ru = "Устанавливает светящийся тактический макет в убежище." },
+    ["Deco_ArmoredDoor_Name"] = { en = "Reinforced Vault Blast Door", ru = "Бронированный шлюз" },
+    ["Deco_ArmoredDoor_Desc"] = { en = "Heavy steel blast frame reinforcing your hideout entrance.", ru = "Тяжёлая стальная рама защиты входа в убежище." },
+    ["Deco_GoldTrophyStand_Name"] = { en = "Golden Pedestal Trim", ru = "Золотая отделка витрины" },
+    ["Deco_GoldTrophyStand_Desc"] = { en = "Gilded trim around your hideout trophy pedestals.", ru = "Роскошная золотая окантовка витрины трофеев." },
 }
 
 function Locale.Get(key: string, lang: Language?): string

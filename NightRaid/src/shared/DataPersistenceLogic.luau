@@ -71,4 +71,72 @@ function DataPersistenceLogic.ExecuteSaveWithRetry(
     return false, lastResult
 end
 
+export type LoadDecision = {
+    Loaded: boolean,
+    SessionOnly: boolean,
+    PersistenceAvailable: boolean,
+}
+
+function DataPersistenceLogic.ResolveLoadDecision(
+    isStudio: boolean,
+    hasDataStoreObject: boolean,
+    lockCallSuccess: boolean,
+    lockAcquired: boolean
+): LoadDecision
+    if not hasDataStoreObject then
+        if isStudio then
+            return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+        end
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = false }
+    end
+
+    if not lockCallSuccess then
+        if isStudio then
+            return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+        end
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = true }
+    end
+
+    if not lockAcquired then
+        -- Lock is held by another server; never enter temporary mode even in Studio.
+        return { Loaded = false, SessionOnly = false, PersistenceAvailable = true }
+    end
+
+    return { Loaded = true, SessionOnly = false, PersistenceAvailable = true }
+end
+
+function DataPersistenceLogic.ResolveReadFailureDecision(isStudio: boolean): LoadDecision
+    if isStudio then
+        return { Loaded = true, SessionOnly = true, PersistenceAvailable = false }
+    end
+    return { Loaded = false, SessionOnly = false, PersistenceAvailable = false }
+end
+
+function DataPersistenceLogic.IsPlayerPersistenceAvailable(
+    dataStoreReady: boolean,
+    isSessionOnly: boolean,
+    hasSessionToken: boolean
+): boolean
+    if isSessionOnly then
+        return false
+    end
+    if hasSessionToken then
+        return true
+    end
+    return dataStoreReady
+end
+
+function DataPersistenceLogic.CanAttemptPersistentSave(
+    dataStoreReady: boolean,
+    isDataLoaded: boolean,
+    isSessionOnly: boolean,
+    sessionToken: string?
+): boolean
+    return dataStoreReady
+        and isDataLoaded
+        and not isSessionOnly
+        and type(sessionToken) == "string"
+        and sessionToken ~= ""
+end
+
 return DataPersistenceLogic

@@ -13,6 +13,7 @@ local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local CosmeticsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticsConfig"))
 local ReplayLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ReplayLogic"))
+local HideoutDecoConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HideoutDecoConfig"))
 
 local player = Players.LocalPlayer
 
@@ -56,8 +57,8 @@ local trophiesUpdatedEvent = networkFolder:WaitForChild("TrophiesUpdated") :: Re
 local radioPingEvent = networkFolder:WaitForChild("RadioPing") :: RemoteEvent
 local grappleEffectEvent = networkFolder:WaitForChild("GrappleEffect") :: RemoteEvent
 local contractsUpdatedEvent = networkFolder:WaitForChild("ContractsUpdated") :: RemoteEvent
-local _hideoutDecoUpdatedEvent = networkFolder:WaitForChild("HideoutDecoUpdated") :: RemoteEvent
-local _buyHideoutDecoEvent = networkFolder:WaitForChild("BuyHideoutDeco") :: RemoteEvent
+local hideoutDecoUpdatedEvent = networkFolder:WaitForChild("HideoutDecoUpdated") :: RemoteEvent
+local buyHideoutDecoEvent = networkFolder:WaitForChild("BuyHideoutDeco") :: RemoteEvent
 local getDailyContractsFunction = networkFolder:WaitForChild("GetDailyContracts") :: RemoteFunction
 local getLeaderboardFunction = networkFolder:WaitForChild("GetLeaderboard") :: RemoteFunction
 
@@ -1761,20 +1762,110 @@ local function CreateMainUI()
     mClose.Font = Enum.Font.GothamBold
     mClose.ZIndex = 52
     Instance.new("UICorner", mClose).CornerRadius = UDim.new(0, 6)
-    mClose.MouseButton1Click:Connect(function() marketModal.Visible = false end)
+    mClose.Activated:Connect(function() marketModal.Visible = false end)
+
+    local activeMarketTab = "Upgrades"
+    local ownedHideoutDecos: { [string]: boolean } = {}
+
+    local mTabBar = Instance.new("Frame")
+    mTabBar.Parent = marketModal
+    mTabBar.Size = UDim2.new(1, -40, 0, 28)
+    mTabBar.Position = UDim2.fromOffset(20, 50)
+    mTabBar.BackgroundTransparency = 1
+    mTabBar.ZIndex = 51
+    local mTabLayout = Instance.new("UIListLayout")
+    mTabLayout.FillDirection = Enum.FillDirection.Horizontal
+    mTabLayout.Padding = UDim.new(0, 8)
+    mTabLayout.Parent = mTabBar
+
+    local mTabUpgradesBtn = Instance.new("TextButton")
+    mTabUpgradesBtn.Parent = mTabBar
+    mTabUpgradesBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    mTabUpgradesBtn.Text = Locale.Get("MarketTabUpgrades")
+    mTabUpgradesBtn.Font = Enum.Font.GothamBold
+    mTabUpgradesBtn.TextSize = 11
+    mTabUpgradesBtn.ZIndex = 52
+    Instance.new("UICorner", mTabUpgradesBtn).CornerRadius = UDim.new(0, 5)
+
+    local mTabDecorBtn = Instance.new("TextButton")
+    mTabDecorBtn.Parent = mTabBar
+    mTabDecorBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    mTabDecorBtn.Text = Locale.Get("MarketTabDecor")
+    mTabDecorBtn.Font = Enum.Font.GothamBold
+    mTabDecorBtn.TextSize = 11
+    mTabDecorBtn.ZIndex = 52
+    Instance.new("UICorner", mTabDecorBtn).CornerRadius = UDim.new(0, 5)
 
     local mScroll = Instance.new("ScrollingFrame")
     mScroll.Parent = marketModal
-    mScroll.Size = UDim2.new(1, -40, 1, -70)
-    mScroll.Position = UDim2.new(0, 20, 0, 55)
+    mScroll.Size = UDim2.new(1, -40, 1, -96)
+    mScroll.Position = UDim2.new(0, 20, 0, 84)
     mScroll.BackgroundTransparency = 1
     mScroll.BorderSizePixel = 0
+    mScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    mScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
     mScroll.ZIndex = 51
     Instance.new("UIListLayout", mScroll).Padding = UDim.new(0, 8)
 
+    local function updateMarketTabStyles()
+        mTabUpgradesBtn.BackgroundColor3 = activeMarketTab == "Upgrades" and Color3.fromRGB(40, 120, 95) or Color3.fromRGB(28, 33, 42)
+        mTabUpgradesBtn.TextColor3 = activeMarketTab == "Upgrades" and Color3.new(1, 1, 1) or Color3.fromRGB(165, 175, 190)
+        mTabDecorBtn.BackgroundColor3 = activeMarketTab == "Decor" and Color3.fromRGB(40, 120, 95) or Color3.fromRGB(28, 33, 42)
+        mTabDecorBtn.TextColor3 = activeMarketTab == "Decor" and Color3.new(1, 1, 1) or Color3.fromRGB(165, 175, 190)
+    end
+
     local function RefreshMarketUI()
+        updateMarketTabStyles()
         for _, child in mScroll:GetChildren() do
             if child:IsA("Frame") then child:Destroy() end
+        end
+
+        if activeMarketTab == "Decor" then
+            for _, deco in ipairs(HideoutDecoConfig.Items) do
+                local row = Instance.new("Frame")
+                row.Parent = mScroll
+                row.Size = UDim2.new(1, -10, 0, 62)
+                row.BackgroundColor3 = Color3.fromRGB(28, 33, 42)
+                row.ZIndex = 52
+                Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+                local infoLabel = Instance.new("TextLabel")
+                infoLabel.Parent = row
+                infoLabel.Size = UDim2.new(0.65, 0, 1, -6)
+                infoLabel.Position = UDim2.new(0, 12, 0, 3)
+                infoLabel.Text = string.format("%s\n%s", Locale.Get(deco.NameKey), Locale.Get(deco.DescKey))
+                infoLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+                infoLabel.Font = Enum.Font.GothamMedium
+                infoLabel.TextSize = 11
+                infoLabel.TextWrapped = true
+                infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+                infoLabel.BackgroundTransparency = 1
+                infoLabel.ZIndex = 53
+
+                local buyBtn = Instance.new("TextButton")
+                buyBtn.Parent = row
+                buyBtn.Size = UDim2.new(0, 110, 0, 36)
+                buyBtn.Position = UDim2.new(1, -120, 0.5, -18)
+                buyBtn.Font = Enum.Font.GothamBold
+                buyBtn.TextSize = 12
+                buyBtn.ZIndex = 53
+                Instance.new("UICorner", buyBtn).CornerRadius = UDim.new(0, 6)
+
+                if ownedHideoutDecos[deco.Id] then
+                    buyBtn.Text = Locale.Get("DecoOwned")
+                    buyBtn.BackgroundColor3 = Color3.fromRGB(45, 105, 85)
+                    buyBtn.TextColor3 = Color3.fromRGB(210, 255, 220)
+                    buyBtn.Active = false
+                else
+                    buyBtn.Text = Locale.Format("BuyCost", deco.Cost)
+                    buyBtn.BackgroundColor3 = Color3.fromRGB(220, 140, 30)
+                    buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+                    buyBtn.Activated:Connect(function()
+                        buyHideoutDecoEvent:FireServer(deco.Id)
+                    end)
+                end
+            end
+            return
         end
 
         for uKey, uData in pairs(LootLogic.UpgradesConfig) do
@@ -1813,7 +1904,7 @@ local function CreateMainUI()
                 buyBtn.Text = Locale.Format("BuyUpgradeCost", nextCost)
                 buyBtn.BackgroundColor3 = Color3.fromRGB(220, 140, 30)
                 buyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-                buyBtn.MouseButton1Click:Connect(function()
+                buyBtn.Activated:Connect(function()
                     buyUpgradeEvent:FireServer(uKey)
                 end)
             else
@@ -1823,6 +1914,25 @@ local function CreateMainUI()
             end
         end
     end
+
+    mTabUpgradesBtn.Activated:Connect(function()
+        activeMarketTab = "Upgrades"
+        RefreshMarketUI()
+    end)
+    mTabDecorBtn.Activated:Connect(function()
+        activeMarketTab = "Decor"
+        RefreshMarketUI()
+    end)
+
+    hideoutDecoUpdatedEvent.OnClientEvent:Connect(function(newDecos)
+        if type(newDecos) == "table" then
+            ownedHideoutDecos = newDecos
+            if marketModal.Visible then
+                RefreshMarketUI()
+            end
+        end
+    end)
+    hideoutDecoUpdatedEvent:FireServer()
 
     upgradesUpdatedEvent.OnClientEvent:Connect(function(newUpgrades, openUI)
         currentUpgrades = newUpgrades
@@ -2471,6 +2581,8 @@ local function CreateMainUI()
         RefreshLoadoutsUI()
 
         mTitle.Text = Locale.Get("MarketTitle")
+        mTabUpgradesBtn.Text = Locale.Get("MarketTabUpgrades")
+        mTabDecorBtn.Text = Locale.Get("MarketTabDecor")
         RefreshMarketUI()
 
         wTitle.Text = "🎭 " .. Locale.Get("WardrobeTitle")

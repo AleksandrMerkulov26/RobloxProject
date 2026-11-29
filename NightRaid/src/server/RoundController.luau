@@ -488,7 +488,7 @@ function RoundController.StartGameLoop()
                                 -- Save the extraction outcome before showing the success summary.
                                 -- If DataStore is temporarily unavailable, keep the in-memory reward
                                 -- and retry a few times; autosave and PlayerRemoving remain fallbacks.
-                                if DataService.IsPersistenceAvailable() then
+                                if DataService.IsPersistenceAvailable(player) then
                                     local saved = DataService.SavePlayerData(player)
                                     if not saved then
                                         warn(string.format(
