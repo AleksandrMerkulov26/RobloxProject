@@ -5,7 +5,6 @@ local LearningGuardService = {}
 
 -- Тепловая карта популярности зон склада (адаптивная сетка 4x4)
 local zoneHeatMap: { [string]: number } = {}
-local currentRaidPositions: { Vector3 } = {}
 local currentFloorSize: Vector3 = Vector3.new(160, 10, 160)
 
 function LearningGuardService.SetMapFloorSize(floorSize: Vector3)
@@ -34,7 +33,6 @@ end
 
 function LearningGuardService.ResetSession()
     zoneHeatMap = {}
-    currentRaidPositions = {}
 end
 
 function LearningGuardService.TrackPlayerPositions()
@@ -43,7 +41,6 @@ function LearningGuardService.TrackPlayerPositions()
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         if hrp and hum and hum.Health > 0 then
-            table.insert(currentRaidPositions, hrp.Position)
             local key = getZoneKey(hrp.Position)
             zoneHeatMap[key] = (zoneHeatMap[key] or 0) + 1
         end

@@ -142,7 +142,9 @@ function GuardAI.SpawnCamera(mountPos: Vector3, baseDirection: Vector3)
                 local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-                if hrp and hum and hum.Health > 0 and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player)) then
+                if hrp and hum and hum.Health > 0
+                    and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player))
+                    and player:GetAttribute("IsDowned") ~= true then
                     local offset = hrp.Position - headPart.Position
                     local dist = offset.Magnitude
                     local isCrouched = player:GetAttribute("IsCrouched") == true
@@ -225,6 +227,11 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
     model.Parent = securityContainer or workspace
 
     task.spawn(function()
+        local lastDogPathComputeTime = 0
+        local cachedDogWaypoints: { PathWaypoint } = {}
+        local dogWaypointIndex = 2
+        local cachedDogTarget: Vector3? = nil
+
         local function DogNavigateTo(dest: Vector3)
             local offset = dest - root.Position
             if offset.Magnitude <= 6 then
@@ -239,19 +246,34 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
 
             if not hit or (hit.Position - dest).Magnitude <= 4 then
                 humanoid:MoveTo(dest)
+                cachedDogTarget = nil
+                cachedDogWaypoints = {}
             else
-                local path = PathfindingService:CreatePath({
-                    AgentRadius = 1.5,
-                    AgentHeight = 3.0,
-                    AgentCanJump = false,
-                })
-                local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
-                if success and path.Status == Enum.PathStatus.Success then
-                    local points = path:GetWaypoints()
-                    if #points >= 2 then
-                        humanoid:MoveTo(points[2].Position)
+                local now = os.clock()
+                local elapsedSinceCompute = now - lastDogPathComputeTime
+                local targetMoved = not cachedDogTarget or (cachedDogTarget - dest).Magnitude > 6
+                if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
+                    lastDogPathComputeTime = now
+                    cachedDogTarget = dest
+                    dogWaypointIndex = 2
+                    local path = PathfindingService:CreatePath({
+                        AgentRadius = 1.5,
+                        AgentHeight = 3.0,
+                        AgentCanJump = false,
+                    })
+                    local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
+                    if success and path.Status == Enum.PathStatus.Success then
+                        cachedDogWaypoints = path:GetWaypoints()
                     else
-                        humanoid:MoveTo(dest)
+                        cachedDogWaypoints = {}
+                    end
+                end
+
+                if #cachedDogWaypoints >= dogWaypointIndex then
+                    local nextPoint = cachedDogWaypoints[dogWaypointIndex]
+                    humanoid:MoveTo(nextPoint.Position)
+                    if (root.Position - nextPoint.Position).Magnitude <= 4 then
+                        dogWaypointIndex += 1
                     end
                 else
                     humanoid:MoveTo(dest)
@@ -286,7 +308,9 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 local char = player.Character
                 local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
                 local hum = char and char:FindFirstChildOfClass("Humanoid")
-                if hrp and hum and hum.Health > 0 and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player)) then
+                if hrp and hum and hum.Health > 0
+                    and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player))
+                    and player:GetAttribute("IsDowned") ~= true then
                     if (hrp.Position - root.Position).Magnitude <= 20 then
                         targetPlayerRoot = hrp
                         break
@@ -413,7 +437,6 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     local investigateTarget: Vector3? = nil
     local lastKnownPlayerPosition: Vector3? = nil
     local searchStartedAt: number? = nil
-    local searchMoveIssued = false
     local SEARCH_DURATION = 7
 
     local lastPathComputeTime = 0
@@ -439,8 +462,9 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
             cachedPathWaypoints = {}
         else
             local now = os.clock()
+            local elapsedSinceCompute = now - lastPathComputeTime
             local targetMoved = not cachedPathTarget or (cachedPathTarget - dest).Magnitude > 6
-            if targetMoved or (now - lastPathComputeTime) > 2.0 then
+            if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2
@@ -513,7 +537,8 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 local playerHumanoid = char and char:FindFirstChildOfClass("Humanoid")
 
                 if playerRoot and playerHumanoid and playerHumanoid.Health > 0
-                    and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player)) then
+                    and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player))
+                    and player:GetAttribute("IsDowned") ~= true then
                     local smokeBlocksVision = LootLogic.IsVisionBlockedBySmoke(
                         smokePositions, root.Position, playerRoot.Position, 14
                     )
@@ -547,14 +572,13 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 guardAlertUntil = math.max(guardAlertUntil, os.clock() + 12)
                 currentState = "Chase"
                 searchStartedAt = nil
-                searchMoveIssued = false
                 statusLabel.Text = "[ALERT: CHASE]"
                 statusLabel.TextColor3 = Color3.fromRGB(255, 30, 30)
                 light.Color = Color3.fromRGB(255, 0, 0)
                 humanoid.WalkSpeed = 20.5 * (activeNightEvent.GuardSpeedMultiplier or 1)
                 local targetRoot = targetChar:FindFirstChild("HumanoidRootPart") :: BasePart?
                 if targetRoot then
-                    humanoid:MoveTo(targetRoot.Position)
+                    NavigateTo(targetRoot.Position)
                     if (targetRoot.Position - root.Position).Magnitude <= 5 then
                         local targetHumanoid = targetChar:FindFirstChildOfClass("Humanoid")
                         if targetHumanoid then
@@ -571,7 +595,6 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 if currentState == "Chase" and lastKnownPlayerPosition then
                     currentState = "Search"
                     searchStartedAt = os.clock()
-                    searchMoveIssued = false
                 end
 
                 if currentState ~= "Search" and currentSuspiciousNoise
@@ -588,10 +611,6 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     statusLabel.TextColor3 = isAlerted and Color3.fromRGB(255, 90, 30) or Color3.fromRGB(255, 220, 30)
                     light.Color = isAlerted and Color3.fromRGB(255, 70, 20) or Color3.fromRGB(255, 200, 20)
                     humanoid.WalkSpeed = awareness.SearchSpeed
-                    if not searchMoveIssued then
-                        searchMoveIssued = true
-                        NavigateTo(lastKnownPlayerPosition)
-                    end
                     local searchElapsed = os.clock() - (searchStartedAt or os.clock())
                     if (root.Position - lastKnownPlayerPosition).Magnitude <= 8 then
                         if searchElapsed < SEARCH_DURATION then
@@ -600,13 +619,14 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                             currentState = "Patrol"
                             lastKnownPlayerPosition = nil
                             searchStartedAt = nil
-                            searchMoveIssued = false
                         end
-                    elseif searchElapsed >= SEARCH_DURATION then
-                        currentState = "Patrol"
-                        lastKnownPlayerPosition = nil
-                        searchStartedAt = nil
-                        searchMoveIssued = false
+                    else
+                        NavigateTo(lastKnownPlayerPosition)
+                        if searchElapsed >= SEARCH_DURATION then
+                            currentState = "Patrol"
+                            lastKnownPlayerPosition = nil
+                            searchStartedAt = nil
+                        end
                     end
                 elseif currentState == "Investigate" and investigateTarget then
                     statusLabel.Text = isAlerted and "[ALERT: NOISE]" or "[INVESTIGATING]"

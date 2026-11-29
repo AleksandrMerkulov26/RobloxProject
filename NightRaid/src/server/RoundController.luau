@@ -53,15 +53,18 @@ local activeLootPositions: { Vector3 } = {}
 local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local resetPlayerForRoundFn: ((player: Player) -> ())?
 local getHideoutSpawnFn: ((player: Player) -> CFrame)?
+local applyPlayerDamageFn: ((humanoid: Humanoid, damage: number) -> ())?
 
 function RoundController.SetDependencies(deps: {
     IsPlayerEliminated: (player: Player) -> boolean,
     ResetPlayerForRound: (player: Player) -> (),
     GetHideoutSpawn: (player: Player) -> CFrame,
+    ApplyPlayerDamage: ((humanoid: Humanoid, damage: number) -> ())?,
 })
     isPlayerEliminatedFn = deps.IsPlayerEliminated
     resetPlayerForRoundFn = deps.ResetPlayerForRound
     getHideoutSpawnFn = deps.GetHideoutSpawn
+    applyPlayerDamageFn = deps.ApplyPlayerDamage
 end
 
 function RoundController.GetActiveNightEvent()
@@ -291,7 +294,7 @@ function RoundController.StartGameLoop()
                     if inv then
                         Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("AlarmLaser"))
                     end
-                end)
+                end, applyPlayerDamageFn)
             end
 
             GuardAI.ClearAllEntities()

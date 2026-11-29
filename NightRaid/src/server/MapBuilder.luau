@@ -374,7 +374,11 @@ function MapBuilder.SpawnKeycard(spawnPositions: { Vector3 })
     end)
 end
 
-function MapBuilder.SpawnLasers(lasersConfig: { { Pos: Vector3, Size: Vector3 } }, onLaserHit: (player: Player, laserPos: Vector3) -> ())
+function MapBuilder.SpawnLasers(
+    lasersConfig: { { Pos: Vector3, Size: Vector3 } },
+    onLaserHit: (player: Player, laserPos: Vector3) -> (),
+    applyPlayerDamage: ((humanoid: Humanoid, damage: number) -> ())?
+)
     if not hazardsContainer then return end
     hazardsContainer:ClearAllChildren()
 
@@ -397,13 +401,18 @@ function MapBuilder.SpawnLasers(lasersConfig: { { Pos: Vector3, Size: Vector3 } 
             local pHum = char and char:FindFirstChildOfClass("Humanoid")
             local player = char and Players:GetPlayerFromCharacter(char)
             if not pHum or not player or pHum.Health <= 0 or player.Character ~= char then return end
+            if player:GetAttribute("Eliminated") == true or player:GetAttribute("IsDowned") == true then return end
 
             local now = os.clock()
             local lastHit = playerHitTimes[player]
             if lastHit and now - lastHit < 1 then return end
 
             playerHitTimes[player] = now
-            pHum:TakeDamage(10)
+            if applyPlayerDamage then
+                applyPlayerDamage(pHum, 10)
+            else
+                pHum:TakeDamage(10)
+            end
             if onLaserHit then
                 onLaserHit(player, laser.Position)
             end

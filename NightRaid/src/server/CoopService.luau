@@ -3,6 +3,7 @@ local _Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
+local CoopLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CoopLogic"))
 local Remotes = require(script.Parent:WaitForChild("Remotes"))
 
 local CoopService = {}
@@ -126,7 +127,7 @@ function CoopService.DownPlayer(player: Player)
     prompt.ActionText = Locale.Get("RevivePrompt")
     prompt.ObjectText = player.DisplayName
     prompt.KeyboardKeyCode = Enum.KeyCode.E
-    prompt.HoldDuration = 3.0
+    prompt.HoldDuration = CoopLogic.REVIVE_HOLD_DURATION
     prompt.MaxActivationDistance = 9
     prompt.RequiresLineOfSight = false
     prompt.Parent = hrp
@@ -140,20 +141,26 @@ function CoopService.DownPlayer(player: Player)
     Remotes.PlayerDownedState:FireAllClients(player, true)
     Remotes.InventoryUpdated:FireClient(player, {}, Locale.Get("DownedNotice"))
 
+    local holdStartedAt: { [Player]: number } = {}
+
     prompt.PromptButtonHoldBegan:Connect(function(rescuer: Player)
-        -- Support специалист поднимает напарников в 2 раза быстрее!
-        local role = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
-        if role == "Support" then
-            prompt.HoldDuration = 1.5
-        else
-            prompt.HoldDuration = 3.0
-        end
+        CoopLogic.BeginHold(holdStartedAt, rescuer, os.clock())
+    end)
+
+    prompt.PromptButtonHoldEnded:Connect(function(rescuer: Player)
+        CoopLogic.EndHold(holdStartedAt, rescuer)
     end)
 
     prompt.Triggered:Connect(function(rescuer: Player)
         if rescuer == player then return end
         if isPlayerEliminatedFn and isPlayerEliminatedFn(rescuer) then return end
         if CoopService.IsDowned(rescuer) then return end
+
+        local canComplete = CoopLogic.CanCompleteHold(holdStartedAt, rescuer, os.clock(), CoopLogic.REVIVE_HOLD_DURATION)
+        CoopLogic.EndHold(holdStartedAt, rescuer)
+        if not canComplete then
+            return
+        end
 
         CoopService.RevivePlayer(player, rescuer)
     end)
@@ -197,7 +204,8 @@ function CoopService.RevivePlayer(downedPlayer: Player, rescuer: Player): boolea
     if (downedRoot.Position - rescuerRoot.Position).Magnitude > 9 then return false end
 
     CoopService.ClearDowned(downedPlayer)
-    downedHumanoid.Health = 45
+    local rescuerRole = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
+    downedHumanoid.Health = CoopLogic.GetReviveHealth(rescuerRole)
 
     Remotes.InventoryUpdated:FireClient(downedPlayer, {}, Locale.Get("RevivedNotice"))
     Remotes.InventoryUpdated:FireClient(rescuer, {}, Locale.Format("RevivedTeammateNotice", downedPlayer.DisplayName))
