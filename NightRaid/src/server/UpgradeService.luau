@@ -13,14 +13,18 @@ function UpgradeService.Init()
     Remotes.BuyUpgrade.OnServerEvent:Connect(function(player: Player, upgradeKey: any)
         if Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
         if type(upgradeKey) ~= "string" then return end
+        if player.Parent == nil or not DataService.IsDataLoaded(player) then return end
+        if not DataService.TryAcquirePurchaseLock(player) then return end
 
         local leaderstats = player:FindFirstChild("leaderstats")
         local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-        if not cash then return end
+        if not cash then
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
 
         local upg = DataService.GetUpgrades(player)
         local currentLvl = (upg :: any)[upgradeKey] or 0
-
         local canBuy, newCash, newLvl = LootLogic.CanPurchaseUpgrade(cash.Value, upgradeKey, currentLvl)
         if canBuy then
             local previousCash = cash.Value
@@ -31,8 +35,7 @@ function UpgradeService.Init()
             upgDict[upgradeKey] = newLvl
             DataService.SetUpgrades(player, upg)
 
-            -- Treat the purchase as a transaction: don't report success or
-            -- apply the upgrade until the updated profile has been saved.
+            -- Keep the purchase lock until persistence and rollback are complete.
             if not DataService.SavePlayerData(player) then
                 cash.Value = previousCash
                 upgDict[upgradeKey] = previousLevel
@@ -42,13 +45,15 @@ function UpgradeService.Init()
                     {},
                     "Не удалось сохранить покупку. Средства возвращены."
                 )
+                DataService.ReleasePurchaseLock(player)
                 return
             end
 
             local curLoadout = LoadoutService.GetActiveLoadout(player)
             LoadoutService.ApplyLoadout(player, curLoadout)
 
-            local upgName = LootLogic.UpgradesConfig[upgradeKey].NameKey and Locale.Get(LootLogic.UpgradesConfig[upgradeKey].NameKey) or LootLogic.UpgradesConfig[upgradeKey].Name
+            local upgradeConfig = LootLogic.UpgradesConfig[upgradeKey]
+            local upgName = upgradeConfig.NameKey and Locale.Get(upgradeConfig.NameKey) or upgradeConfig.Name
             Remotes.UpgradesUpdated:FireClient(player, upg, false)
             Remotes.InventoryUpdated:FireClient(
                 player,
@@ -56,6 +61,8 @@ function UpgradeService.Init()
                 Locale.Format("PurchasedUpgradeNotice", upgName, newLvl)
             )
         end
+
+        DataService.ReleasePurchaseLock(player)
     end)
 end
 

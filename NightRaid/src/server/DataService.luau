@@ -26,6 +26,7 @@ end
 
 local playerDataLoaded: { [Player]: boolean } = {}
 local playerSaveInProgress: { [Player]: boolean? } = {}
+local playerPurchaseInProgress: { [Player]: boolean? } = {}
 local sessionTokens: { [Player]: string } = {}
 local SESSION_LEASE_SECONDS = 180
 local SESSION_RENEW_INTERVAL = 60
@@ -164,6 +165,19 @@ local function releaseSessionLock(player: Player)
     end
 end
 
+-- Serialize purchases that mutate the same player cash/profile.
+function DataService.TryAcquirePurchaseLock(player: Player): boolean
+    if playerPurchaseInProgress[player] then
+        return false
+    end
+    playerPurchaseInProgress[player] = true
+    return true
+end
+
+function DataService.ReleasePurchaseLock(player: Player)
+    playerPurchaseInProgress[player] = nil
+end
+
 function DataService.IsDataLoaded(player: Player): boolean
     return playerDataLoaded[player] == true
 end
@@ -251,6 +265,10 @@ function DataService.UnlockHideoutDeco(player: Player, decoId: string): boolean
         return true
     end
     return false
+end
+
+function DataService.SetHideoutDecos(player: Player, decos: { [string]: boolean })
+    playerHideoutDecos[player] = decos
 end
 
 function DataService.GetUpgrades(player: Player)
@@ -570,6 +588,7 @@ function DataService.RemovePlayer(player: Player)
     playerHideoutDecos[player] = nil
     playerContracts[player] = nil
     playerSaveInProgress[player] = nil
+    playerPurchaseInProgress[player] = nil
 end
 
 -- Периодический автосейв всех активных игроков каждые 180 секунд

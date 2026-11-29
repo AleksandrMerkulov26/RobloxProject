@@ -597,17 +597,43 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     }
     local price = DECO_PRICES[decoId]
     if not price then return end
+    if not DataService.TryAcquirePurchaseLock(player) then return end
 
     local leaderstats = player:FindFirstChild("leaderstats")
     local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-    if not cash or cash.Value < price then return end
+    if not cash or cash.Value < price then
+        DataService.ReleasePurchaseLock(player)
+        return
+    end
 
+    local currentDecos = DataService.GetHideoutDecos(player)
+    if currentDecos[decoId] then
+        DataService.ReleasePurchaseLock(player)
+        return
+    end
+
+    local previousCash = cash.Value
+    local previousDecos = table.clone(currentDecos)
     local unlocked = DataService.UnlockHideoutDeco(player, decoId)
     if unlocked then
         cash.Value -= price
+        if not DataService.SavePlayerData(player) then
+            cash.Value = previousCash
+            DataService.SetHideoutDecos(player, previousDecos)
+            Remotes.HideoutDecoUpdated:FireClient(player, previousDecos)
+            Remotes.InventoryUpdated:FireClient(
+                player,
+                {},
+                "Не удалось сохранить покупку. Средства возвращены."
+            )
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
+
         Remotes.HideoutDecoUpdated:FireClient(player, DataService.GetHideoutDecos(player))
-        DataService.SavePlayerData(player)
     end
+
+    DataService.ReleasePurchaseLock(player)
 end)
 
 -- Подключение игроков
