@@ -30,6 +30,31 @@ function RaidProgression.ShouldEliminate(phase: string): boolean
     return phase == "LootPhase" or phase == "ExtractionPhase"
 end
 
+function RaidProgression.ShouldEliminateOnJoin(phase: string): boolean
+    return phase == "LootPhase" or phase == "ExtractionPhase"
+end
+
+function RaidProgression.ShouldSpawnInHideout(phase: string, isEliminated: boolean): boolean
+    return phase == "LobbyPhase" or isEliminated == true
+end
+
+function RaidProgression.IsEligibleRaidParticipant(
+    isDataLoaded: boolean,
+    hasInventory: boolean,
+    isEliminated: boolean
+): boolean
+    return isDataLoaded and hasInventory and not isEliminated
+end
+
+function RaidProgression.CanParticipateInExtraction(
+    phase: string,
+    isEliminated: boolean,
+    isDowned: boolean,
+    hasEscaped: boolean
+): boolean
+    return phase == "ExtractionPhase" and not isEliminated and not isDowned and not hasEscaped
+end
+
 function RaidProgression.ShouldRespawn(isDead: boolean, _phase: string): boolean
     -- Dead players respawn immediately; elimination controls where they appear.
     return isDead
