@@ -430,7 +430,10 @@ Remotes.GetDailyContracts.OnServerInvoke = function(player: Player)
     }
 end
 
-Remotes.GetLeaderboard.OnServerInvoke = function(_player: Player)
+Remotes.GetLeaderboard.OnServerInvoke = function(player: Player)
+    if not canPerformAction(player, "GetLeaderboard", 2.0) then
+        return LeaderboardService.GetCachedTopPlayers()
+    end
     return LeaderboardService.GetTopPlayers()
 end
 
@@ -590,9 +593,10 @@ Remotes.GrappleEffect.OnServerEvent:Connect(function(player: Player, targetPos: 
     end
 end)
 
-Remotes.RevivePlayer.OnServerEvent:Connect(function(player: Player, targetPlayer: any)
-    if typeof(targetPlayer) ~= "Instance" or not targetPlayer:IsA("Player") then return end
-    CoopService.RevivePlayer(targetPlayer, player)
+-- Revive is handled server-side via CoopService ProximityPrompt hold validation;
+-- reject direct client RevivePlayer remote triggers to prevent hold-duration bypass.
+Remotes.RevivePlayer.OnServerEvent:Connect(function(player: Player, _targetPlayer: any)
+    warn(string.format("[Security] Rejected direct RevivePlayer remote call from %s", player.Name))
 end)
 
 Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: any)

@@ -140,20 +140,33 @@ function CoopService.DownPlayer(player: Player)
     Remotes.PlayerDownedState:FireAllClients(player, true)
     Remotes.InventoryUpdated:FireClient(player, {}, Locale.Get("DownedNotice"))
 
+    local holdStartedAt: { [Player]: { StartedAt: number, Duration: number } } = {}
+
     prompt.PromptButtonHoldBegan:Connect(function(rescuer: Player)
         -- Support специалист поднимает напарников в 2 раза быстрее!
         local role = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
-        if role == "Support" then
-            prompt.HoldDuration = 1.5
-        else
-            prompt.HoldDuration = 3.0
-        end
+        local duration = if role == "Support" then 1.5 else 3.0
+        prompt.HoldDuration = duration
+        holdStartedAt[rescuer] = {
+            StartedAt = os.clock(),
+            Duration = duration,
+        }
+    end)
+
+    prompt.PromptButtonHoldEnded:Connect(function(rescuer: Player)
+        holdStartedAt[rescuer] = nil
     end)
 
     prompt.Triggered:Connect(function(rescuer: Player)
         if rescuer == player then return end
         if isPlayerEliminatedFn and isPlayerEliminatedFn(rescuer) then return end
         if CoopService.IsDowned(rescuer) then return end
+
+        local holdInfo = holdStartedAt[rescuer]
+        holdStartedAt[rescuer] = nil
+        if not holdInfo or (os.clock() - holdInfo.StartedAt) < (holdInfo.Duration - 0.15) then
+            return
+        end
 
         CoopService.RevivePlayer(player, rescuer)
     end)

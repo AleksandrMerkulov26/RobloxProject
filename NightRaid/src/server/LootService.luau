@@ -39,6 +39,7 @@ export type InventoryData = {
 }
 
 local playerInventories: { [Player]: InventoryData } = {}
+local dropCooldowns: { [Player]: number } = {}
 -- A player can leave at the same moment their character dies. Guard the
 -- inventory transition so the same carried loot cannot be spawned twice.
 local handledDeaths: { [Player]: boolean } = setmetatable({}, { __mode = "k" })
@@ -78,6 +79,7 @@ end
 function LootService.RemovePlayer(player: Player)
     playerInventories[player] = nil
     handledDeaths[player] = nil
+    dropCooldowns[player] = nil
 end
 
 function LootService.ResetForRound(player: Player)
@@ -227,11 +229,18 @@ end
 
 -- Network listeners
 Remotes.DropItem.OnServerEvent:Connect(function(player: Player, itemIndex: any)
+    local phase = Remotes.CurrentPhase.Value
+    if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+
     local inv = playerInventories[player]
     if not inv or inv.Escaped then return end
     if player.Parent ~= _Players then return end
     if isPlayerEliminatedFn and isPlayerEliminatedFn(player) then return end
     if isPlayerDownedFn and isPlayerDownedFn(player) then return end
+
+    local now = os.clock()
+    local lastDrop = dropCooldowns[player]
+    if lastDrop and (now - lastDrop) < 0.25 then return end
 
     if typeof(itemIndex) ~= "number"
         or itemIndex ~= itemIndex
@@ -240,6 +249,8 @@ Remotes.DropItem.OnServerEvent:Connect(function(player: Player, itemIndex: any)
         or itemIndex > #inv.Items then
         return
     end
+
+    dropCooldowns[player] = now
 
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")

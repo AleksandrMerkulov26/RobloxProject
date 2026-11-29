@@ -10,6 +10,11 @@ local CashLeaderboardStore: OrderedDataStore? = nil
 local activeWeekKey = ""
 local inMemoryWeekKey = ""
 local inMemoryScores: { [number]: { Name: string, Cash: number } } = {}
+local CACHE_TTL_SECONDS = 30
+local cachedTopPlayers: { { UserId: number, UserName: string, Value: number } } = {}
+local cacheWeekKey = ""
+local cacheExpiresAt = 0
+local fetchInProgress = false
 
 -- A fixed seven-day UTC bucket. All servers calculate the same key,
 -- and the key changes automatically when a new week bucket begins.
@@ -77,12 +82,31 @@ function LeaderboardService.RecordPlayerCash(userId: number, totalCash: number)
     end)
 end
 
+function LeaderboardService.GetCachedTopPlayers(): { { UserId: number, UserName: string, Value: number } }
+    local weekKey = getWeekKey()
+    if cacheWeekKey == weekKey then
+        return cachedTopPlayers
+    end
+    return {}
+end
+
 function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: string, Value: number } }
     resetInMemoryScoresForCurrentWeek()
+    local weekKey = getWeekKey()
+    local now = os.clock()
+    if cacheWeekKey == weekKey and now < cacheExpiresAt then
+        return cachedTopPlayers
+    end
+
+    if fetchInProgress then
+        return LeaderboardService.GetCachedTopPlayers()
+    end
+
     local results: { { UserId: number, UserName: string, Value: number } } = {}
 
     local store = if not isStudio then getCurrentLeaderboardStore() else nil
     if store then
+        fetchInProgress = true
         local success, pages = pcall(function()
             return store:GetSortedAsync(false, 10)
         end)
@@ -110,9 +134,17 @@ function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: strin
                     Value = entry.value,
                 })
             end
+            fetchInProgress = false
+            cachedTopPlayers = results
+            cacheWeekKey = weekKey
+            cacheExpiresAt = os.clock() + CACHE_TTL_SECONDS
             return results
         else
+            fetchInProgress = false
             warn("[Leaderboard] Failed to read weekly leaderboard: " .. tostring(pages))
+            if cacheWeekKey == weekKey and #cachedTopPlayers > 0 then
+                return cachedTopPlayers
+            end
         end
     end
 
@@ -129,6 +161,9 @@ function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: strin
         table.remove(results, #results)
     end
 
+    cachedTopPlayers = results
+    cacheWeekKey = weekKey
+    cacheExpiresAt = os.clock() + CACHE_TTL_SECONDS
     return results
 end
 
