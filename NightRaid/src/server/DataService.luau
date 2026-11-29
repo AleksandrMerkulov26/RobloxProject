@@ -31,6 +31,7 @@ local sessionTokens: { [Player]: string } = {}
 local SESSION_LEASE_SECONDS = 180
 local SESSION_RENEW_INTERVAL = 60
 local SAVE_LOCK_WAIT_TIMEOUT_SECONDS = 10
+local PURCHASE_WAIT_TIMEOUT_SECONDS = 20
 local playerOwnedLoadouts: { [Player]: { [string]: boolean } } = {}
 local playerUpgrades: { [Player]: { Pockets: number, SmokeStarter: number, Battery: number } } = {}
 local playerHideoutData: { [Player]: { Version: number, Level: number } } = {}
@@ -176,6 +177,19 @@ end
 
 function DataService.ReleasePurchaseLock(player: Player)
     playerPurchaseInProgress[player] = nil
+end
+
+-- Wait for an in-flight profile purchase before final save/removal/shutdown.
+function DataService.WaitForPurchaseCompletion(player: Player, timeoutSeconds: number?): boolean
+    local deadline = os.clock() + (timeoutSeconds or PURCHASE_WAIT_TIMEOUT_SECONDS)
+    while playerPurchaseInProgress[player] do
+        if os.clock() >= deadline then
+            warn(string.format("[DataService] Timed out waiting for a purchase to finish for %s.", player.Name))
+            return false
+        end
+        task.wait(0.05)
+    end
+    return true
 end
 
 function DataService.IsDataLoaded(player: Player): boolean
@@ -459,7 +473,7 @@ function DataService.LoadPlayerData(player: Player): boolean
     return playerDataLoaded[player] == true
 end
 
-function DataService.SavePlayerData(player: Player): boolean
+function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): boolean
     if not dataStoreAvailable or not PlayerDataStore then return false end
 
     -- A concurrent save may be waiting on DataStore. Never wait forever:
@@ -474,6 +488,11 @@ function DataService.SavePlayerData(player: Player): boolean
             return false
         end
         task.wait(0.05)
+    end
+
+    if playerPurchaseInProgress[player] and not isPurchaseSave then
+        -- Do not snapshot a profile while a purchase may still be rolled back.
+        return false
     end
 
     if not playerDataLoaded[player] then
@@ -570,6 +589,12 @@ function DataService.SavePlayerData(player: Player): boolean
 end
 
 function DataService.RemovePlayer(player: Player)
+    -- PlayerRemoving must not clear profile tables while a purchase handler is saving or rolling back.
+    if not DataService.WaitForPurchaseCompletion(player) then
+        warn(string.format("[DataService] Keeping profile state for %s because a purchase is still active.", player.Name))
+        return
+    end
+
     local saved = DataService.SavePlayerData(player)
     if saved then
         releaseSessionLock(player)
