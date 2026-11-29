@@ -153,6 +153,7 @@ local function releaseSessionLock(player: Player): boolean
     if not token then return true end
 
     if not dataStoreAvailable or not PlayerDataStore then
+        sessionTokens[player] = nil
         return false
     end
 
@@ -169,12 +170,14 @@ local function releaseSessionLock(player: Player): boolean
     end)
 
     if not success then
+        sessionTokens[player] = nil
         warn(string.format("[DataService] Could not release session lock for %s: %s", player.Name, tostring(updatedRecord)))
         return false
     end
 
     local updatedLock = if type(updatedRecord) == "table" then updatedRecord._SessionLock else nil
     if type(updatedLock) == "table" and updatedLock.Token == token then
+        sessionTokens[player] = nil
         warn(string.format("[DataService] Session lock is still held for %s after release attempt.", player.Name))
         return false
     end
