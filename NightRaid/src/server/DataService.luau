@@ -238,6 +238,17 @@ function DataService.GetContracts(player: Player): PlayerContractsData
 end
 
 function DataService.CheckAndCompleteContract(player: Player, contractId: string, currentAmount: number): (boolean, number)
+    if not playerDataLoaded[player] or type(contractId) ~= "string" or #contractId > 64 then
+        return false, 0
+    end
+    if type(currentAmount) ~= "number"
+        or currentAmount ~= currentAmount
+        or currentAmount == math.huge
+        or currentAmount == -math.huge
+        or currentAmount < 0 then
+        return false, 0
+    end
+
     local data = DataService.GetContracts(player)
     if data.Completed[contractId] then
         return false, 0
@@ -252,14 +263,16 @@ function DataService.CheckAndCompleteContract(player: Player, contractId: string
     end
     if not targetContract then return false, 0 end
 
-    data.Progress[contractId] = math.max(data.Progress[contractId] or 0, currentAmount)
+    data.Progress[contractId] = math.max(data.Progress[contractId] or 0, math.floor(currentAmount))
     if data.Progress[contractId] >= targetContract.TargetAmount then
-        data.Completed[contractId] = true
         local leaderstats = player:FindFirstChild("leaderstats")
         local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-        if cash then
-            cash.Value += targetContract.RewardCash
-        end
+        -- Keep progress at the target, but do not mark the contract complete
+        -- until its reward can actually be credited.
+        if not cash then return false, 0 end
+
+        data.Completed[contractId] = true
+        cash.Value += targetContract.RewardCash
         return true, targetContract.RewardCash
     end
     return false, 0
