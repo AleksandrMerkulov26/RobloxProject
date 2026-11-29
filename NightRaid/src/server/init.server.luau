@@ -617,7 +617,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     local unlocked = DataService.UnlockHideoutDeco(player, decoId)
     if unlocked then
         cash.Value -= price
-        if not DataService.SavePlayerData(player) then
+        if not DataService.SavePlayerData(player, true) then
             cash.Value = previousCash
             DataService.SetHideoutDecos(player, previousDecos)
             Remotes.HideoutDecoUpdated:FireClient(player, previousDecos)
@@ -683,7 +683,11 @@ game:BindToClose(function()
 
     for _, player in playersToSave do
         task.spawn(function()
-            DataService.SavePlayerData(player)
+            if DataService.WaitForPurchaseCompletion(player) then
+                DataService.SavePlayerData(player)
+            else
+                warn(string.format("[Server] Skipping shutdown save for %s because a purchase is still active.", player.Name))
+            end
             pending -= 1
         end)
     end
