@@ -7,6 +7,7 @@ local Locale = {}
 export type Language = "en" | "ru"
 
 local currentLanguage: Language = "en"
+local languageListeners: { (Language) -> () } = {}
 
 -- Automatically detect language on client only; server remains language-neutral.
 if RunService:IsClient() then
@@ -22,7 +23,24 @@ end
 
 function Locale.SetLanguage(lang: Language)
     if lang == "ru" or lang == "en" then
-        currentLanguage = lang
+        if currentLanguage ~= lang then
+            currentLanguage = lang
+            for _, listener in ipairs(languageListeners) do
+                listener(lang)
+            end
+        end
+    end
+end
+
+function Locale.OnLanguageChanged(listener: (Language) -> ()): () -> ()
+    table.insert(languageListeners, listener)
+    return function()
+        for i, fn in ipairs(languageListeners) do
+            if fn == listener then
+                table.remove(languageListeners, i)
+                break
+            end
+        end
     end
 end
 
