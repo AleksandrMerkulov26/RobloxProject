@@ -32,22 +32,79 @@ local function incrementCounter(statName: string, amount: number?)
     pendingCounters[statName] = (pendingCounters[statName] or 0) + amt
 end
 
-local function flushCounters()
-    if isStudio or not AnalyticsStore then
+local counterFlushInProgress = false
+
+local function flushCounters(waitForCompletion: boolean?)
+    if isStudio then
         pendingCounters = {}
+        return
+    end
+
+    if not AnalyticsStore then
+        warn("[Analytics] DataStore unavailable; keeping counters queued for a later flush.")
+        return
+    end
+
+    -- Do not start a second batch while the previous batch is still writing.
+    if counterFlushInProgress then
+        if waitForCompletion then
+            local deadline = os.clock() + 8
+            while counterFlushInProgress and os.clock() < deadline do
+                task.wait(0.05)
+            end
+        end
         return
     end
 
     local snapshot = pendingCounters
     pendingCounters = {}
+    if next(snapshot) == nil then return end
+
+    counterFlushInProgress = true
+    local remaining = 0
+    for _, amt in pairs(snapshot) do
+        if amt > 0 then
+            remaining += 1
+        end
+    end
+
+    if remaining == 0 then
+        counterFlushInProgress = false
+        return
+    end
 
     for statName, amt in pairs(snapshot) do
         if amt > 0 then
             task.spawn(function()
-                pcall(function()
+                local success, err = pcall(function()
                     AnalyticsStore:IncrementAsync(statName, amt)
                 end)
+
+                if not success then
+                    -- Restore failed increments instead of silently losing analytics.
+                    pendingCounters[statName] = (pendingCounters[statName] or 0) + amt
+                    warn(string.format(
+                        "[Analytics] Failed to flush counter %s; %s. Counter requeued.",
+                        statName,
+                        tostring(err)
+                    ))
+                end
+
+                remaining -= 1
+                if remaining == 0 then
+                    counterFlushInProgress = false
+                end
             end)
+        end
+    end
+
+    if waitForCompletion then
+        local deadline = os.clock() + 8
+        while counterFlushInProgress and os.clock() < deadline do
+            task.wait(0.05)
+        end
+        if counterFlushInProgress then
+            warn("[Analytics] Timed out waiting for counter flush during shutdown.")
         end
     end
 end
@@ -61,7 +118,7 @@ task.spawn(function()
 end)
 
 function ServerAnalytics.Flush()
-    flushCounters()
+    flushCounters(true)
 end
 
 function ServerAnalytics.OnRaidStarted(playerCount: number, nightEventId: string)
