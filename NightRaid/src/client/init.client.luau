@@ -5,6 +5,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
 local TEST_MODE = RunService:IsStudio()
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -105,11 +106,15 @@ task.spawn(function()
     end)
 end)
 
+local sfxVolumeMultiplier = 1.0
+
 local function PlayLocalSFX(soundType: string)
+    if sfxVolumeMultiplier <= 0 then return end
     local template = soundTemplates[soundType]
     if not template then return end
 
     local sound = template:Clone()
+    sound.Volume = template.Volume * sfxVolumeMultiplier
     sound.Parent = workspace.CurrentCamera or SoundService
     pcall(function()
         sound:Play()
@@ -1294,10 +1299,10 @@ local function CreateMainUI()
 
     local loadoutsButton = Instance.new("TextButton")
     loadoutsButton.Parent = card
-    loadoutsButton.Size = UDim2.new(0, 108, 0, 24)
-    loadoutsButton.Position = UDim2.new(1, -118, 0, 166)
+    loadoutsButton.Size = UDim2.new(0, 96, 0, 24)
+    loadoutsButton.Position = UDim2.new(1, -104, 0, 166)
     loadoutsButton.Text = Locale.Get("LoadoutsButton")
-    loadoutsButton.TextSize = 11
+    loadoutsButton.TextSize = 10
     loadoutsButton.Font = Enum.Font.GothamBold
     loadoutsButton.TextColor3 = Color3.fromRGB(255, 255, 255)
     loadoutsButton.BackgroundColor3 = Color3.fromRGB(45, 85, 125)
@@ -1305,7 +1310,278 @@ local function CreateMainUI()
     Instance.new("UICorner", loadoutsButton).CornerRadius = UDim.new(0, 5)
     loadoutsButton.MouseButton1Click:Connect(function()
         loadoutModal.Visible = not loadoutModal.Visible
-        if loadoutModal.Visible then RefreshLoadoutsUI() end
+        if loadoutModal.Visible then
+            RefreshLoadoutsUI()
+            if UserInputService.GamepadEnabled then
+                GuiService.SelectedObject = loadoutClose
+            end
+        elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(loadoutModal) then
+            GuiService.SelectedObject = nil
+        end
+    end)
+
+    -- Guide / Onboarding Modal ([H] or Guide button)
+    local helpModal = Instance.new("Frame")
+    helpModal.Name = "HelpModal"
+    helpModal.Parent = hud
+    helpModal.Size = UDim2.fromOffset(480, 320)
+    helpModal.AnchorPoint = Vector2.new(0.5, 0.5)
+    helpModal.Position = UDim2.fromScale(0.5, 0.5)
+    helpModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
+    helpModal.Visible = false
+    helpModal.ZIndex = 90
+    Instance.new("UICorner", helpModal).CornerRadius = UDim.new(0, 12)
+
+    local helpTitle = Instance.new("TextLabel")
+    helpTitle.Parent = helpModal
+    helpTitle.Size = UDim2.new(1, -40, 0, 38)
+    helpTitle.Position = UDim2.fromOffset(20, 10)
+    helpTitle.BackgroundTransparency = 1
+    helpTitle.Text = Locale.Get("HelpTitle")
+    helpTitle.TextColor3 = Color3.fromRGB(0, 255, 180)
+    helpTitle.Font = Enum.Font.GothamBlack
+    helpTitle.TextSize = 16
+    helpTitle.TextXAlignment = Enum.TextXAlignment.Left
+    helpTitle.ZIndex = 91
+
+    local helpBody = Instance.new("TextLabel")
+    helpBody.Parent = helpModal
+    helpBody.Size = UDim2.new(1, -40, 1, -110)
+    helpBody.Position = UDim2.fromOffset(20, 52)
+    helpBody.BackgroundTransparency = 1
+    helpBody.Text = Locale.Get("HelpBody")
+    helpBody.TextColor3 = Color3.fromRGB(225, 232, 240)
+    helpBody.Font = Enum.Font.GothamMedium
+    helpBody.TextSize = 13
+    helpBody.TextWrapped = true
+    helpBody.TextXAlignment = Enum.TextXAlignment.Left
+    helpBody.TextYAlignment = Enum.TextYAlignment.Top
+    helpBody.ZIndex = 91
+
+    local helpClose = Instance.new("TextButton")
+    helpClose.Parent = helpModal
+    helpClose.Size = UDim2.fromOffset(140, 36)
+    helpClose.AnchorPoint = Vector2.new(0.5, 1)
+    helpClose.Position = UDim2.new(0.5, 0, 1, -14)
+    helpClose.Text = Locale.Get("HelpClose")
+    helpClose.BackgroundColor3 = Color3.fromRGB(35, 135, 95)
+    helpClose.TextColor3 = Color3.new(1, 1, 1)
+    helpClose.Font = Enum.Font.GothamBold
+    helpClose.TextSize = 13
+    helpClose.ZIndex = 91
+    Instance.new("UICorner", helpClose).CornerRadius = UDim.new(0, 6)
+    helpClose.MouseButton1Click:Connect(function()
+        helpModal.Visible = false
+        if GuiService.SelectedObject == helpClose then
+            GuiService.SelectedObject = nil
+        end
+    end)
+
+    local helpButton = Instance.new("TextButton")
+    helpButton.Parent = card
+    helpButton.Size = UDim2.fromOffset(72, 24)
+    helpButton.Position = UDim2.fromOffset(8, 166)
+    helpButton.Text = Locale.Get("HelpButton")
+    helpButton.TextSize = 10
+    helpButton.Font = Enum.Font.GothamBold
+    helpButton.TextColor3 = Color3.new(1, 1, 1)
+    helpButton.BackgroundColor3 = Color3.fromRGB(45, 110, 95)
+    helpButton.ZIndex = 10
+    Instance.new("UICorner", helpButton).CornerRadius = UDim.new(0, 5)
+    helpButton.MouseButton1Click:Connect(function()
+        helpModal.Visible = not helpModal.Visible
+        if helpModal.Visible and UserInputService.GamepadEnabled then
+            GuiService.SelectedObject = helpClose
+        elseif not helpModal.Visible and GuiService.SelectedObject == helpClose then
+            GuiService.SelectedObject = nil
+        end
+    end)
+
+    -- Settings Modal (SFX Volume + Language)
+    local settingsModal = Instance.new("Frame")
+    settingsModal.Name = "SettingsModal"
+    settingsModal.Parent = hud
+    settingsModal.Size = UDim2.fromOffset(380, 230)
+    settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+    settingsModal.Position = UDim2.fromScale(0.5, 0.5)
+    settingsModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
+    settingsModal.Visible = false
+    settingsModal.ZIndex = 90
+    Instance.new("UICorner", settingsModal).CornerRadius = UDim.new(0, 12)
+
+    local settingsTitle = Instance.new("TextLabel")
+    settingsTitle.Parent = settingsModal
+    settingsTitle.Size = UDim2.new(1, -60, 0, 38)
+    settingsTitle.Position = UDim2.fromOffset(18, 8)
+    settingsTitle.BackgroundTransparency = 1
+    settingsTitle.Text = Locale.Get("SettingsTitle")
+    settingsTitle.TextColor3 = Color3.fromRGB(240, 190, 70)
+    settingsTitle.Font = Enum.Font.GothamBlack
+    settingsTitle.TextSize = 16
+    settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+    settingsTitle.ZIndex = 91
+
+    local settingsClose = Instance.new("TextButton")
+    settingsClose.Parent = settingsModal
+    settingsClose.Size = UDim2.fromOffset(30, 30)
+    settingsClose.Position = UDim2.new(1, -40, 0, 10)
+    settingsClose.Text = "X"
+    settingsClose.BackgroundColor3 = Color3.fromRGB(140, 45, 45)
+    settingsClose.TextColor3 = Color3.new(1, 1, 1)
+    settingsClose.Font = Enum.Font.GothamBold
+    settingsClose.ZIndex = 91
+    Instance.new("UICorner", settingsClose).CornerRadius = UDim.new(0, 6)
+    settingsClose.MouseButton1Click:Connect(function()
+        settingsModal.Visible = false
+        if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(settingsModal) then
+            GuiService.SelectedObject = nil
+        end
+    end)
+
+    local volLabel = Instance.new("TextLabel")
+    volLabel.Parent = settingsModal
+    volLabel.Size = UDim2.new(1, -36, 0, 22)
+    volLabel.Position = UDim2.fromOffset(18, 54)
+    volLabel.BackgroundTransparency = 1
+    volLabel.Text = Locale.Get("SettingsSfxVolume")
+    volLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+    volLabel.Font = Enum.Font.GothamBold
+    volLabel.TextSize = 12
+    volLabel.TextXAlignment = Enum.TextXAlignment.Left
+    volLabel.ZIndex = 91
+
+    local volBtns: { { Mult: number, Btn: TextButton, Key: string } } = {}
+    local volSpecs = {
+        { Mult = 0, Key = "SettingsVolumeOff", X = 18 },
+        { Mult = 0.5, Key = "SettingsVolumeLow", X = 136 },
+        { Mult = 1.0, Key = "SettingsVolumeFull", X = 254 },
+    }
+    local function refreshSettingsStyles()
+        for _, entry in ipairs(volBtns) do
+            local active = math.abs(sfxVolumeMultiplier - entry.Mult) < 0.01
+            entry.Btn.BackgroundColor3 = active and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+            entry.Btn.Text = Locale.Get(entry.Key)
+        end
+    end
+    for _, spec in ipairs(volSpecs) do
+        local b = Instance.new("TextButton")
+        b.Parent = settingsModal
+        b.Size = UDim2.fromOffset(108, 32)
+        b.Position = UDim2.fromOffset(spec.X, 82)
+        b.Text = Locale.Get(spec.Key)
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 11
+        b.ZIndex = 91
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        b.MouseButton1Click:Connect(function()
+            sfxVolumeMultiplier = spec.Mult
+            refreshSettingsStyles()
+        end)
+        table.insert(volBtns, { Mult = spec.Mult, Btn = b, Key = spec.Key })
+    end
+
+    local langLabel = Instance.new("TextLabel")
+    langLabel.Parent = settingsModal
+    langLabel.Size = UDim2.new(1, -36, 0, 22)
+    langLabel.Position = UDim2.fromOffset(18, 128)
+    langLabel.BackgroundTransparency = 1
+    langLabel.Text = Locale.Get("SettingsLanguage")
+    langLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+    langLabel.Font = Enum.Font.GothamBold
+    langLabel.TextSize = 12
+    langLabel.TextXAlignment = Enum.TextXAlignment.Left
+    langLabel.ZIndex = 91
+
+    local function refreshHudLanguage()
+        lootLabel.Text = Locale.Format("LootLabel", currentInventoryData.TotalValue)
+        if cashValue then
+            cashLabel.Text = Locale.Format("BalanceLabel", cashValue.Value)
+        end
+        local effMax = LootLogic.GetEffectiveMaxWeight(currentLoadout.MaxWeight, currentUpgrades.Pockets)
+        weightLabel.Text = Locale.Format("WeightLabel", currentInventoryData.TotalWeight, effMax)
+        controlsHint.Text = Locale.Get("ControlsHint")
+        loadoutsButton.Text = Locale.Get("LoadoutsButton")
+        helpButton.Text = Locale.Get("HelpButton")
+        helpTitle.Text = Locale.Get("HelpTitle")
+        helpBody.Text = Locale.Get("HelpBody")
+        helpClose.Text = Locale.Get("HelpClose")
+        settingsTitle.Text = Locale.Get("SettingsTitle")
+        volLabel.Text = Locale.Get("SettingsSfxVolume")
+        langLabel.Text = Locale.Get("SettingsLanguage")
+        downedTitle.Text = Locale.Get("DownedBannerTitle")
+        refreshSettingsStyles()
+    end
+
+    local enBtn = Instance.new("TextButton")
+    enBtn.Parent = settingsModal
+    enBtn.Size = UDim2.fromOffset(166, 34)
+    enBtn.Position = UDim2.fromOffset(18, 156)
+    enBtn.Text = "English (EN)"
+    enBtn.TextColor3 = Color3.new(1, 1, 1)
+    enBtn.Font = Enum.Font.GothamBold
+    enBtn.TextSize = 12
+    enBtn.ZIndex = 91
+    Instance.new("UICorner", enBtn).CornerRadius = UDim.new(0, 6)
+
+    local ruBtn = Instance.new("TextButton")
+    ruBtn.Parent = settingsModal
+    ruBtn.Size = UDim2.fromOffset(166, 34)
+    ruBtn.Position = UDim2.fromOffset(196, 156)
+    ruBtn.Text = "Русский (RU)"
+    ruBtn.TextColor3 = Color3.new(1, 1, 1)
+    ruBtn.Font = Enum.Font.GothamBold
+    ruBtn.TextSize = 12
+    ruBtn.ZIndex = 91
+    Instance.new("UICorner", ruBtn).CornerRadius = UDim.new(0, 6)
+
+    local function updateLangBtnColors()
+        local isRu = Locale.GetLanguage() == "ru"
+        enBtn.BackgroundColor3 = (not isRu) and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+        ruBtn.BackgroundColor3 = isRu and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+    end
+    updateLangBtnColors()
+    refreshSettingsStyles()
+
+    enBtn.MouseButton1Click:Connect(function()
+        Locale.SetLanguage("en")
+        updateLangBtnColors()
+        refreshHudLanguage()
+    end)
+    ruBtn.MouseButton1Click:Connect(function()
+        Locale.SetLanguage("ru")
+        updateLangBtnColors()
+        refreshHudLanguage()
+    end)
+
+    local settingsButton = Instance.new("TextButton")
+    settingsButton.Parent = card
+    settingsButton.Size = UDim2.fromOffset(54, 24)
+    settingsButton.Position = UDim2.fromOffset(86, 166)
+    settingsButton.Text = "⚙"
+    settingsButton.TextSize = 13
+    settingsButton.Font = Enum.Font.GothamBold
+    settingsButton.TextColor3 = Color3.new(1, 1, 1)
+    settingsButton.BackgroundColor3 = Color3.fromRGB(55, 62, 75)
+    settingsButton.ZIndex = 10
+    Instance.new("UICorner", settingsButton).CornerRadius = UDim.new(0, 5)
+    settingsButton.MouseButton1Click:Connect(function()
+        settingsModal.Visible = not settingsModal.Visible
+        if settingsModal.Visible and UserInputService.GamepadEnabled then
+            GuiService.SelectedObject = settingsClose
+        elseif not settingsModal.Visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(settingsModal) then
+            GuiService.SelectedObject = nil
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if gp then return end
+        if input.KeyCode == Enum.KeyCode.H then
+            helpModal.Visible = not helpModal.Visible
+            if helpModal.Visible and UserInputService.GamepadEnabled then
+                GuiService.SelectedObject = helpClose
+            end
+        end
     end)
 
     loadoutsUpdatedEvent.OnClientEvent:Connect(function(newOwnedLoadouts)
