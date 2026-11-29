@@ -623,6 +623,15 @@ local studioLockHeld = DataPersistenceLogic.ResolveLoadDecision(true, true, true
 expect("Studio with active remote lock refuses load", studioLockHeld.Loaded, false)
 expect("Studio with active remote lock does not fall back to temporary mode", studioLockHeld.SessionOnly, false)
 
+local studioReadFailure = DataPersistenceLogic.ResolveReadFailureDecision(true)
+expect("Studio GetAsync failure after lock release enables session-only mode", studioReadFailure.SessionOnly, true)
+expect("Studio GetAsync failure keeps temporary profile loaded", studioReadFailure.Loaded, true)
+expect("Studio GetAsync failure disables persistence for that player", studioReadFailure.PersistenceAvailable, false)
+
+local productionReadFailure = DataPersistenceLogic.ResolveReadFailureDecision(false)
+expect("Production GetAsync failure refuses temporary profile", productionReadFailure.Loaded, false)
+expect("Production GetAsync failure never enables session-only mode", productionReadFailure.SessionOnly, false)
+
 local prodError = DataPersistenceLogic.ResolveLoadDecision(false, true, false, false)
 expect("Production DataStore error refuses load", prodError.Loaded, false)
 expect("Production DataStore error never enables temporary mode", prodError.SessionOnly, false)
