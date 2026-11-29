@@ -124,6 +124,7 @@ local MapConfigs = require("../src/shared/MapConfigs")
 local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local ContractService = require("../src/shared/ContractService")
 local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
+local CoopLogic = require("../src/shared/CoopLogic")
 
 local total = 0
 local failures = {}
@@ -397,6 +398,19 @@ local permOk = DataPersistenceLogic.ExecuteSaveWithRetry(3, function()
 end, function() end)
 expect("exhausted retries return failure", permOk, false)
 expect("exhausted retries ran max attempts", permCalls, 3)
+
+-- CoopLogic: fixed 3s revive hold validation, concurrent holders, cancellation, and Support medic bonus.
+local holdMap = {}
+CoopLogic.BeginHold(holdMap, "RescuerA", 10.0)
+CoopLogic.BeginHold(holdMap, "RescuerB", 10.5)
+expect("early trigger at 1.5s is rejected", CoopLogic.CanCompleteHold(holdMap, "RescuerA", 11.5), false)
+expect("rescuer B cannot complete early while rescuer A holds", CoopLogic.CanCompleteHold(holdMap, "RescuerB", 12.0), false)
+expect("rescuer A completes after fixed 3.0s hold", CoopLogic.CanCompleteHold(holdMap, "RescuerA", 13.0), true)
+CoopLogic.EndHold(holdMap, "RescuerA")
+expect("cancelled or consumed hold cannot re-trigger", CoopLogic.CanCompleteHold(holdMap, "RescuerA", 15.0), false)
+expect("rescuer B still completes independently at 3.0s", CoopLogic.CanCompleteHold(holdMap, "RescuerB", 13.5), true)
+expect("support role restores 75 HP on revive", CoopLogic.GetReviveHealth("Support"), 75)
+expect("default role restores 45 HP on revive", CoopLogic.GetReviveHealth("Default"), 45)
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
