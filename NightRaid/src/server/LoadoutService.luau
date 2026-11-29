@@ -83,7 +83,7 @@ Remotes.SelectLoadout.OnServerEvent:Connect(function(player: Player, loadoutId: 
             owned[targetLoadout.Id] = true
             DataService.SetOwnedLoadouts(player, owned)
 
-            if not DataService.SavePlayerData(player) then
+            if not DataService.SavePlayerData(player, true) then
                 owned[targetLoadout.Id] = nil
                 DataService.SetOwnedLoadouts(player, owned)
                 cash.Value = previousCash
