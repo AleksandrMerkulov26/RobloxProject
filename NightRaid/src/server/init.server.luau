@@ -276,7 +276,12 @@ local function InitPlayer(player: Player)
 
     local slot = AllocateHideoutSlot(player)
     local hideoutData = DataService.GetHideoutData(player)
-    local hideoutModel, spawnCFrame, dealerPrompt, stationPrompts = HideoutBuilder.Build(player.UserId, slot, hideoutData)
+    local buildPayload = {
+        Version = hideoutData.Version,
+        Level = hideoutData.Level,
+        Trophies = DataService.GetTrophies(player),
+    }
+    local hideoutModel, spawnCFrame, dealerPrompt, stationPrompts = HideoutBuilder.Build(player.UserId, slot, buildPayload)
 
     playerHideouts[player] = {
         Model = hideoutModel,

@@ -466,6 +466,27 @@ expect("missing key does not crash Locale.Get", RealLocale.Get("UnknownKey_Test"
 expect("missing key does not crash Locale.Resolve", RealLocale.Resolve({ Key = "UnknownKey_Test", Args = { 1 } }, "en"), "UnknownKey_Test")
 expect("nil payload resolves safely to empty string", RealLocale.Resolve(nil, "en"), "")
 
+-- Map geometry & bounds checks (RoofY headroom & FloorSize bounds).
+for _, mapCfg in ipairs(MapConfigs.GetMapList()) do
+    local halfX = mapCfg.FloorSize.X / 2
+    local halfZ = mapCfg.FloorSize.Z / 2
+    local roofBottom = (mapCfg.RoofY or 34) - 1
+    expect(mapCfg.Id .. " defines RoofY", type(mapCfg.RoofY) == "number", true)
+    expect(mapCfg.Id .. " extraction within bounds", math.abs(mapCfg.ExtractionPos.X) <= halfX and math.abs(mapCfg.ExtractionPos.Z) <= halfZ, true)
+
+    local allSpawnsValid = true
+    local spawnLists = { mapCfg.KeycardSpawns, mapCfg.WeaponSpawns, mapCfg.AdditionalLootSpawns, mapCfg.Vault.LootPositions, mapCfg.GuardWaypoints }
+    for _, list in ipairs(spawnLists) do
+        for _, pos in ipairs(list) do
+            if pos.Y >= roofBottom or math.abs(pos.X) > halfX or math.abs(pos.Z) > halfZ then
+                allSpawnsValid = false
+                break
+            end
+        end
+    end
+    expect(mapCfg.Id .. " all spawns/waypoints below roof and inside floor bounds", allSpawnsValid, true)
+end
+
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
     error(table.concat(failures, "\n"))

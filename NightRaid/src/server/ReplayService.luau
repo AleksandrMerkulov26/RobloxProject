@@ -14,6 +14,11 @@ export type ReplayFrame = {
 local MAX_FRAMES = 240 -- 60 секунд реплея (по 4 кадра в секунду)
 local currentReplayBuffer: { ReplayFrame } = {}
 local isRecording = false
+local currentFloorSize: Vector3 = Vector3.new(160, 10, 160)
+
+function ReplayService.SetMapFloorSize(floorSize: Vector3)
+    currentFloorSize = floorSize
+end
 
 function ReplayService.StartRecording()
     currentReplayBuffer = {}
@@ -61,9 +66,11 @@ function ReplayService.RecordSnapshot(guardModel: Model?)
     end
 end
 
-function ReplayService.GetReplayDataForPlayer(userId: number): { { T: number, GX: number, GZ: number, GAngle: number, PX: number, PZ: number, Downed: boolean } }
+function ReplayService.GetReplayDataForPlayer(userId: number): { { T: number, GX: number, GZ: number, GAngle: number, PX: number, PZ: number, Downed: boolean, FloorX: number, FloorZ: number } }
     local result = {}
     local startTime = currentReplayBuffer[1] and currentReplayBuffer[1].T or os.clock()
+    local floorX = math.max(1, currentFloorSize.X)
+    local floorZ = math.max(1, currentFloorSize.Z)
 
     for _, frame in ipairs(currentReplayBuffer) do
         local pData = frame.Players[userId]
@@ -76,6 +83,8 @@ function ReplayService.GetReplayDataForPlayer(userId: number): { { T: number, GX
                 PX = pData.X,
                 PZ = pData.Z,
                 Downed = pData.Downed,
+                FloorX = floorX,
+                FloorZ = floorZ,
             })
         end
     end

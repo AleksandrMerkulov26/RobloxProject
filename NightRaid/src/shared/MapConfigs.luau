@@ -55,6 +55,7 @@ export type MapConfig = {
     NameKey: string,
     Name: string,
     FloorSize: Vector3,
+    RoofY: number?,
     Walls: { PartConfig },
     Pillars: { Vector3 },
     Beams: { PartConfig },
@@ -92,6 +93,7 @@ mapRegistry["Warehouse"] = {
     NameKey = "Map_Warehouse_Name",
     Name = Locale.Get("Map_Warehouse_Name"),
     FloorSize = Vector3.new(160, 10, 160),
+    RoofY = 33,
     Walls = {
         -- Внешний периметр
         { Name = "WallNorth", Size = Vector3.new(160, 32, 4), Position = Vector3.new(0, 16, -80), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
@@ -218,6 +220,7 @@ mapRegistry["Archive"] = {
     NameKey = "Map_Archive_Name",
     Name = Locale.Get("Map_Archive_Name"),
     FloorSize = Vector3.new(150, 10, 150),
+    RoofY = 25,
     Walls = {
         -- Внешние бронированные стены
         { Name = "WallNorth", Size = Vector3.new(150, 24, 4), Position = Vector3.new(0, 12, -75), Color = Color3.fromRGB(30, 34, 40), Material = Enum.Material.Concrete },
@@ -346,11 +349,12 @@ mapRegistry["Docks"] = {
     NameKey = "Map_Docks_Name",
     Name = Locale.Get("Map_Docks_Name"),
     FloorSize = Vector3.new(170, 10, 170),
+    RoofY = 45,
     Walls = {
-        { Name = "DockWallN", Size = Vector3.new(170, 36, 4), Position = Vector3.new(0, 18, -85), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
-        { Name = "DockWallS", Size = Vector3.new(170, 36, 4), Position = Vector3.new(0, 18, 85), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
-        { Name = "DockWallW", Size = Vector3.new(4, 36, 170), Position = Vector3.new(-85, 18, 0), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
-        { Name = "DockWallE", Size = Vector3.new(4, 36, 170), Position = Vector3.new(85, 18, 0), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
+        { Name = "DockWallN", Size = Vector3.new(170, 44, 4), Position = Vector3.new(0, 22, -85), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
+        { Name = "DockWallS", Size = Vector3.new(170, 44, 4), Position = Vector3.new(0, 22, 85), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
+        { Name = "DockWallW", Size = Vector3.new(4, 44, 170), Position = Vector3.new(-85, 22, 0), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
+        { Name = "DockWallE", Size = Vector3.new(4, 44, 170), Position = Vector3.new(85, 22, 0), Color = Color3.fromRGB(38, 42, 48), Material = Enum.Material.Concrete },
 
         -- Портовая смотровая вышка охраны (Watchtower)
         { Name = "TowerPlatform", Size = Vector3.new(16, 2, 16), Position = Vector3.new(-65, 20, -65), Color = Color3.fromRGB(60, 65, 75), Material = Enum.Material.DiamondPlate },

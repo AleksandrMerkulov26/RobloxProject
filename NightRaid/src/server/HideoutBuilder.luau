@@ -184,10 +184,10 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     -- =========================================================================
     local trophies = savedData.Trophies or {}
     local trophyList = {
-        { Id = "Crown", Name = "Корона Синдиката", Color = Color3.fromRGB(255, 215, 0), Pos = Vector3.new(x - 12, y + 3, z - 21) },
-        { Id = "GoldBar", Name = "Золотой слиток", Color = Color3.fromRGB(255, 190, 30), Pos = Vector3.new(x - 4, y + 3, z - 21) },
-        { Id = "DiamondNecklace", Name = "Алмазное колье", Color = Color3.fromRGB(180, 255, 255), Pos = Vector3.new(x + 4, y + 3, z - 21) },
-        { Id = "PrototypeLaser", Name = "Прототип лазера", Color = Color3.fromRGB(255, 50, 100), Pos = Vector3.new(x + 12, y + 3, z - 21) },
+        { Id = "Crown", Name = Locale.Get("Loot_Crown"), Color = Color3.fromRGB(255, 215, 0), Pos = Vector3.new(x - 12, y + 3, z - 21) },
+        { Id = "GoldBar", Name = Locale.Get("Loot_GoldBar"), Color = Color3.fromRGB(255, 190, 30), Pos = Vector3.new(x - 4, y + 3, z - 21) },
+        { Id = "DiamondNecklace", Name = Locale.Get("Loot_DiamondNecklace"), Color = Color3.fromRGB(180, 255, 255), Pos = Vector3.new(x + 4, y + 3, z - 21) },
+        { Id = "PrototypeLaser", Name = Locale.Get("Loot_PrototypeLaser"), Color = Color3.fromRGB(255, 50, 100), Pos = Vector3.new(x + 12, y + 3, z - 21) },
     }
 
     for _, tData in ipairs(trophyList) do
@@ -242,6 +242,33 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
 
     local spawnCFrame = CFrame.new(x, y + 5, z + 20)
     return model, spawnCFrame, prompt, stationPrompts
+end
+
+function HideoutBuilder.UpdateTrophy(userId: number, trophyId: string)
+    local hideouts = workspace:FindFirstChild("Hideouts")
+    local model = hideouts and hideouts:FindFirstChild("Hideout_" .. tostring(userId))
+    if not model then return end
+
+    local trophyItem = model:FindFirstChild("TrophyItem_" .. trophyId) :: Part?
+    if not trophyItem then return end
+
+    local trophyColors: { [string]: Color3 } = {
+        Crown = Color3.fromRGB(255, 215, 0),
+        GoldBar = Color3.fromRGB(255, 190, 30),
+        DiamondNecklace = Color3.fromRGB(180, 255, 255),
+        PrototypeLaser = Color3.fromRGB(255, 50, 100),
+    }
+    local color = trophyColors[trophyId] or Color3.fromRGB(255, 215, 0)
+    trophyItem.Color = color
+    trophyItem.Material = Enum.Material.Neon
+    trophyItem.Transparency = 0
+
+    local bb = trophyItem:FindFirstChildOfClass("BillboardGui")
+    local label = bb and bb:FindFirstChildOfClass("TextLabel")
+    if label then
+        label.Text = string.format("★ %s ★", Locale.Get("Loot_" .. trophyId))
+        label.TextColor3 = Color3.fromRGB(255, 230, 100)
+    end
 end
 
 return HideoutBuilder

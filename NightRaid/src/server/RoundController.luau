@@ -14,6 +14,7 @@ local LootService = require(script.Parent:WaitForChild("LootService"))
 local LoadoutService = require(script.Parent:WaitForChild("LoadoutService"))
 local GuardAI = require(script.Parent:WaitForChild("GuardAI"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local HideoutBuilder = require(script.Parent:WaitForChild("HideoutBuilder"))
 local MapConfigs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapConfigs"))
 local AnalyticsService = require(script.Parent:WaitForChild("AnalyticsService"))
 local CoopService = require(script.Parent:WaitForChild("CoopService"))
@@ -300,6 +301,7 @@ function RoundController.StartGameLoop()
             end
 
             GuardAI.ClearAllEntities()
+            ReplayService.SetMapFloorSize(selectedMap.FloorSize)
             ReplayService.StartRecording()
 
             LearningGuardService.SetMapFloorSize(selectedMap.FloorSize)
@@ -435,6 +437,7 @@ function RoundController.StartGameLoop()
                                     if itm.Id and (itm.Id == "Crown" or itm.Id == "GoldBar" or itm.Id == "DiamondNecklace" or itm.Id == "PrototypeLaser") then
                                         local unlockedNew = DataService.UnlockTrophy(player, itm.Id)
                                         if unlockedNew then
+                                            HideoutBuilder.UpdateTrophy(player.UserId, itm.Id)
                                             local trophyArg = if itm.NameKey then { Key = itm.NameKey } else itm.Name
                                             Remotes.TrophiesUpdated:FireClient(player, DataService.GetTrophies(player))
                                             Remotes.InventoryUpdated:FireClient(player, inv, {
