@@ -50,6 +50,7 @@ end
 Remotes.SelectLoadout.OnServerEvent:Connect(function(player: Player, loadoutId: any)
     if Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
     if type(loadoutId) ~= "string" or #loadoutId > 32 then return end
+    if player.Parent == nil or not DataService.IsDataLoaded(player) then return end
 
     local targetLoadout = nil
     for _, loadout in ipairs(Config.Loadouts) do
@@ -59,38 +60,46 @@ Remotes.SelectLoadout.OnServerEvent:Connect(function(player: Player, loadoutId: 
         end
     end
     if not targetLoadout then return end
+    if not DataService.TryAcquirePurchaseLock(player) then return end
 
     local owned = DataService.GetOwnedLoadouts(player)
     if not owned[targetLoadout.Id] then
         if not TEST_MODE then
             local leaderstats = player:FindFirstChild("leaderstats")
             local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-            if not cash then return end
-
-            local canBuy, newCash = LootLogic.CanAffordLoadout(cash.Value, targetLoadout.Cost)
-            if not canBuy then
+            if not cash then
+                DataService.ReleasePurchaseLock(player)
                 return
             end
 
+            local canBuy, newCash = LootLogic.CanAffordLoadout(cash.Value, targetLoadout.Cost)
+            if not canBuy then
+                DataService.ReleasePurchaseLock(player)
+                return
+            end
+
+            local previousCash = cash.Value
             cash.Value = newCash
-        end
-
-        owned[targetLoadout.Id] = true
-        DataService.SetOwnedLoadouts(player, owned)
-
-        if not DataService.SavePlayerData(player) and not TEST_MODE then
-            owned[targetLoadout.Id] = nil
+            owned[targetLoadout.Id] = true
             DataService.SetOwnedLoadouts(player, owned)
-            local leaderstats = player:FindFirstChild("leaderstats")
-            local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-            if cash then cash.Value += targetLoadout.Cost end
-            LoadoutService.SendOwnedLoadouts(player)
-            return
+
+            if not DataService.SavePlayerData(player) then
+                owned[targetLoadout.Id] = nil
+                DataService.SetOwnedLoadouts(player, owned)
+                cash.Value = previousCash
+                LoadoutService.SendOwnedLoadouts(player)
+                DataService.ReleasePurchaseLock(player)
+                return
+            end
+        else
+            owned[targetLoadout.Id] = true
+            DataService.SetOwnedLoadouts(player, owned)
         end
     end
 
     LoadoutService.ApplyLoadout(player, targetLoadout)
     LoadoutService.SendOwnedLoadouts(player)
+    DataService.ReleasePurchaseLock(player)
 end)
 
 return LoadoutService
