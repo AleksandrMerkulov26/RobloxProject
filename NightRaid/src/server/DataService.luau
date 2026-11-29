@@ -27,6 +27,7 @@ end
 local playerDataLoaded: { [Player]: boolean } = {}
 local playerSaveInProgress: { [Player]: boolean? } = {}
 local playerPurchaseInProgress: { [Player]: boolean? } = {}
+local playerRemovalInProgress: { [Player]: boolean } = {}
 local sessionTokens: { [Player]: string } = {}
 local SESSION_LEASE_SECONDS = 180
 local SESSION_RENEW_INTERVAL = 60
@@ -588,13 +589,7 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
     return true
 end
 
-function DataService.RemovePlayer(player: Player)
-    -- PlayerRemoving must not clear profile tables while a purchase handler is saving or rolling back.
-    if not DataService.WaitForPurchaseCompletion(player) then
-        warn(string.format("[DataService] Keeping profile state for %s because a purchase is still active.", player.Name))
-        return
-    end
-
+local function finalizePlayerRemoval(player: Player)
     local saved = DataService.SavePlayerData(player)
     if saved then
         releaseSessionLock(player)
@@ -604,6 +599,7 @@ function DataService.RemovePlayer(player: Player)
         sessionTokens[player] = nil
         warn(string.format("[DataService] Keeping the session lease for %s until expiry because the final save failed.", player.Name))
     end
+
     playerDataLoaded[player] = nil
     playerOwnedLoadouts[player] = nil
     playerUpgrades[player] = nil
@@ -614,6 +610,27 @@ function DataService.RemovePlayer(player: Player)
     playerContracts[player] = nil
     playerSaveInProgress[player] = nil
     playerPurchaseInProgress[player] = nil
+    playerRemovalInProgress[player] = nil
+end
+
+function DataService.RemovePlayer(player: Player)
+    if playerRemovalInProgress[player] then return end
+    playerRemovalInProgress[player] = true
+
+    -- PlayerRemoving must not clear profile tables while a purchase handler is saving or rolling back.
+    if not DataService.WaitForPurchaseCompletion(player) then
+        -- The purchase may still be waiting on DataStore. Defer final save and cleanup
+        -- until it releases the lock, rather than leaking the profile indefinitely.
+        task.spawn(function()
+            while playerPurchaseInProgress[player] do
+                task.wait(0.1)
+            end
+            finalizePlayerRemoval(player)
+        end)
+        return
+    end
+
+    finalizePlayerRemoval(player)
 end
 
 -- Периодический автосейв всех активных игроков каждые 180 секунд
