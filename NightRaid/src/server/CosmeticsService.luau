@@ -66,21 +66,50 @@ function CosmeticsService.ApplyCosmetics(player: Player)
     applyMaskToCharacter(char, cos.EquippedMask)
 end
 
+local function cloneCosmetics(data: { Owned: { [string]: boolean }, EquippedMask: string?, EquippedGrapple: string? })
+    return {
+        Owned = table.clone(data.Owned),
+        EquippedMask = data.EquippedMask,
+        EquippedGrapple = data.EquippedGrapple,
+    }
+end
+
+local function notifySaveFailure(player: Player)
+    Remotes.InventoryUpdated:FireClient(
+        player,
+        {},
+        "Не удалось сохранить изменение косметики. Изменения отменены."
+    )
+end
+
 function CosmeticsService.Init()
     Remotes.BuyCosmetic.OnServerEvent:Connect(function(player: Player, itemId: any)
-        if Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
-        if type(itemId) ~= "string" then return end
+        if player.Parent ~= Players or Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
+        if type(itemId) ~= "string" or #itemId > 64 then return end
+        if not DataService.IsDataLoaded(player) then return end
+        if not DataService.TryAcquirePurchaseLock(player) then return end
 
         local item = CosmeticsConfig.GetItem(itemId)
-        if not item then return end
+        if not item then
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
 
-        local cos = DataService.GetCosmetics(player)
-        if cos.Owned[item.Id] then return end
+        local previousCosmetics = cloneCosmetics(DataService.GetCosmetics(player))
+        local cos = cloneCosmetics(previousCosmetics)
+        if cos.Owned[item.Id] then
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
 
         local leaderstats = player:FindFirstChild("leaderstats")
         local cash = leaderstats and leaderstats:FindFirstChild("Cash") :: IntValue?
-        if not cash or cash.Value < item.Cost then return end
+        if not cash or cash.Value < item.Cost then
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
 
+        local previousCash = cash.Value
         cash.Value -= item.Cost
         cos.Owned[item.Id] = true
 
@@ -88,38 +117,70 @@ function CosmeticsService.Init()
             cos.EquippedMask = item.Id
         elseif item.Category == "Grapple" then
             cos.EquippedGrapple = item.Id
+        else
+            cash.Value = previousCash
+            DataService.ReleasePurchaseLock(player)
+            return
         end
 
         DataService.SetCosmetics(player, cos)
-        DataService.SavePlayerData(player)
+        if not DataService.SavePlayerData(player, true) then
+            cash.Value = previousCash
+            -- Restore the exact pre-purchase cosmetics state.
+            DataService.SetCosmetics(player, previousCosmetics)
+            notifySaveFailure(player)
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
 
         CosmeticsService.ApplyCosmetics(player)
         Remotes.CosmeticsUpdated:FireClient(player, cos)
+        DataService.ReleasePurchaseLock(player)
     end)
 
     Remotes.EquipCosmetic.OnServerEvent:Connect(function(player: Player, itemId: any)
-        if Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
-        if type(itemId) ~= "string" then return end
+        if player.Parent ~= Players or Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
+        if type(itemId) ~= "string" or #itemId > 64 then return end
+        if not DataService.IsDataLoaded(player) then return end
+        if not DataService.TryAcquirePurchaseLock(player) then return end
 
-        local cos = DataService.GetCosmetics(player)
-        if not cos.Owned[itemId] then return end
-
-        local item = CosmeticsConfig.GetItem(itemId)
-        if not item then return end
-
-        if item.Category == "Mask" then
-            if cos.EquippedMask == itemId then
-                cos.EquippedMask = nil -- Снять маску
-            else
-                cos.EquippedMask = itemId
-            end
-        elseif item.Category == "Grapple" then
-            cos.EquippedGrapple = itemId
+        local previous = cloneCosmetics(DataService.GetCosmetics(player))
+        if not previous.Owned[itemId] then
+            DataService.ReleasePurchaseLock(player)
+            return
         end
 
-        DataService.SetCosmetics(player, cos)
+        local updated = cloneCosmetics(previous)
+        local item = CosmeticsConfig.GetItem(itemId)
+        if not item then
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
+
+        if item.Category == "Mask" then
+            if updated.EquippedMask == itemId then
+                updated.EquippedMask = nil
+            else
+                updated.EquippedMask = itemId
+            end
+        elseif item.Category == "Grapple" then
+            updated.EquippedGrapple = itemId
+        else
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
+
+        DataService.SetCosmetics(player, updated)
+        if not DataService.SavePlayerData(player, true) then
+            DataService.SetCosmetics(player, previous)
+            notifySaveFailure(player)
+            DataService.ReleasePurchaseLock(player)
+            return
+        end
+
         CosmeticsService.ApplyCosmetics(player)
-        Remotes.CosmeticsUpdated:FireClient(player, cos)
+        Remotes.CosmeticsUpdated:FireClient(player, updated)
+        DataService.ReleasePurchaseLock(player)
     end)
 end
 
