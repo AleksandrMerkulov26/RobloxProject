@@ -193,6 +193,11 @@ function DataService.WaitForPurchaseCompletion(player: Player, timeoutSeconds: n
     return true
 end
 
+-- Studio may intentionally run without persistent DataStore access.
+function DataService.IsPersistenceAvailable(): boolean
+    return dataStoreAvailable and PlayerDataStore ~= nil
+end
+
 function DataService.IsDataLoaded(player: Player): boolean
     return playerDataLoaded[player] == true
 end
