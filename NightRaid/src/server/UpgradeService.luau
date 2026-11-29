@@ -2,7 +2,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
-local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local Remotes = require(script.Parent:WaitForChild("Remotes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local LoadoutService = require(script.Parent:WaitForChild("LoadoutService"))
@@ -43,7 +42,7 @@ function UpgradeService.Init()
                 Remotes.InventoryUpdated:FireClient(
                     player,
                     {},
-                    Locale.Get("SavePurchaseFailed")
+                    { Key = "SavePurchaseFailed" }
                 )
                 DataService.ReleasePurchaseLock(player)
                 return
@@ -53,12 +52,12 @@ function UpgradeService.Init()
             LoadoutService.ApplyLoadout(player, curLoadout)
 
             local upgradeConfig = LootLogic.UpgradesConfig[upgradeKey]
-            local upgName = upgradeConfig.NameKey and Locale.Get(upgradeConfig.NameKey) or upgradeConfig.Name
+            local upgArg = if upgradeConfig.NameKey then { Key = upgradeConfig.NameKey } else upgradeConfig.Name
             Remotes.UpgradesUpdated:FireClient(player, upg, false)
             Remotes.InventoryUpdated:FireClient(
                 player,
                 {},
-                Locale.Format("PurchasedUpgradeNotice", upgName, newLvl)
+                { Key = "PurchasedUpgradeNotice", Args = { upgArg, newLvl } }
             )
         end
 

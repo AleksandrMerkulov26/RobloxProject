@@ -6,7 +6,6 @@ Players.CharacterAutoLoads = false
 
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
-local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
 
 local Remotes = require(script:WaitForChild("Remotes"))
@@ -396,24 +395,25 @@ Remotes.GetRaidStatus.OnServerInvoke = function(requestingPlayer: Player)
             local humanoid = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
             local isAlive = humanoid ~= nil and humanoid.Health > 0
             local escaped = inventory ~= nil and inventory.Escaped == true
-            local status = Locale.Get("StatusWaiting")
+            local statusKey = "StatusWaiting"
             local canSpectate = false
 
             if escaped then
-                status = Locale.Get("StatusEscaped")
+                statusKey = "StatusEscaped"
             elseif phase == "LootPhase" or phase == "ExtractionPhase" then
                 if isAlive then
-                    status = Locale.Get("StatusInRaid")
+                    statusKey = "StatusInRaid"
                     canSpectate = true
                 else
-                    status = Locale.Get("StatusEliminated")
+                    statusKey = "StatusEliminated"
                 end
             end
 
             table.insert(result, {
                 UserId = targetPlayer.UserId,
                 DisplayName = targetPlayer.DisplayName,
-                Status = status,
+                Status = statusKey,
+                StatusKey = statusKey,
                 CanSpectate = canSpectate,
             })
         end
@@ -488,7 +488,7 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
         GuardAI.Stun(5.0)
         local inv = LootService.GetInventory(player)
         if inv then
-            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("TaserStunSuccess"))
+            Remotes.InventoryUpdated:FireClient(player, inv, { Key = "TaserStunSuccess" })
         end
     end
 
@@ -510,7 +510,7 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
     if charges <= 0 then
         local inv = LootService.GetInventory(player)
         if inv then
-            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("OutOfSmokeCharges"))
+            Remotes.InventoryUpdated:FireClient(player, inv, { Key = "OutOfSmokeCharges" })
         end
         return
     end
@@ -675,7 +675,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
             Remotes.InventoryUpdated:FireClient(
                 player,
                 {},
-                Locale.Get("SavePurchaseFailed")
+                { Key = "SavePurchaseFailed" }
             )
             DataService.ReleasePurchaseLock(player)
             return

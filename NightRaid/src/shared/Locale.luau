@@ -1,5 +1,6 @@
 --!strict
 local LocalizationService = game:GetService("LocalizationService")
+local RunService = game:GetService("RunService")
 
 local Locale = {}
 
@@ -7,15 +8,17 @@ export type Language = "en" | "ru"
 
 local currentLanguage: Language = "en"
 
--- Automatically detect language on client or fallback to English
-pcall(function()
-    local localeId = LocalizationService.RobloxLocaleId:lower()
-    if localeId:sub(1, 2) == "ru" then
-        currentLanguage = "ru"
-    else
-        currentLanguage = "en"
-    end
-end)
+-- Automatically detect language on client only; server remains language-neutral.
+if RunService:IsClient() then
+    pcall(function()
+        local localeId = LocalizationService.RobloxLocaleId:lower()
+        if localeId:sub(1, 2) == "ru" then
+            currentLanguage = "ru"
+        else
+            currentLanguage = "en"
+        end
+    end)
+end
 
 function Locale.SetLanguage(lang: Language)
     if lang == "ru" or lang == "en" then
@@ -181,6 +184,7 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["TaserPickedUp"] = { en = "Taser picked up [LMB to shoot]", ru = "Подобран шокер [ЛКМ чтобы выстрелить]" },
     ["TaserStunSuccess"] = { en = "Guard stunned with taser for 5s!", ru = "Охранник оглушен электрошоком на 5 секунд!" },
     ["BackpackFull"] = { en = "Backpack full!", ru = "Рюкзак переполнен!" },
+    ["LootPickedUpNotice"] = { en = "+%s ($%d)", ru = "+%s ($%d)" },
     ["ItemDropped"] = { en = "Dropped: %s", ru = "Выброшено: %s" },
     ["ItemBrokenFall"] = { en = "ITEM BROKE FROM FALL: %s!", ru = "ВАШ ПРЕДМЕТ РАЗБИЛСЯ: %s!" },
     ["RaidEliminatedLootLost"] = { en = "Eliminated from raid! Lost loot worth $%d.", ru = "Вы выбыли из рейда! Потеряна добыча на сумму $%d." },
@@ -251,6 +255,48 @@ function Locale.Format(key: string, ...): string
         return string.format(template, table.unpack(args))
     end)
     return success and result or template
+end
+
+function Locale.FormatForLanguage(key: string, lang: Language?, ...): string
+    local template = Locale.Get(key, lang)
+    local args = { ... }
+    local success, result = pcall(function()
+        return string.format(template, table.unpack(args))
+    end)
+    return success and result or template
+end
+
+function Locale.Resolve(payload: any, lang: Language?): string
+    if type(payload) == "string" then
+        if Translations[payload] then
+            return Locale.Get(payload, lang)
+        end
+        return payload
+    end
+
+    if type(payload) == "table" and type(payload.Key) == "string" then
+        local resolvedArgs: { any } = {}
+        if type(payload.Args) == "table" then
+            for index, arg in ipairs(payload.Args) do
+                if type(arg) == "table" and type(arg.Key) == "string" then
+                    resolvedArgs[index] = Locale.Resolve(arg, lang)
+                else
+                    resolvedArgs[index] = arg
+                end
+            end
+        end
+
+        if #resolvedArgs > 0 then
+            return Locale.FormatForLanguage(payload.Key, lang, table.unpack(resolvedArgs))
+        end
+        return Locale.Get(payload.Key, lang)
+    end
+
+    return ""
+end
+
+function Locale.GetTranslations(): { [string]: { en: string, ru: string } }
+    return Translations
 end
 
 return Locale

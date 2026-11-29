@@ -603,9 +603,48 @@ local function handleTaserAction(_actionName: string, inputState: Enum.UserInput
     return Enum.ContextActionResult.Pass
 end
 
-ContextActionService:BindAction("FireTaserAction", handleTaserAction, true, Enum.KeyCode.ButtonR2)
-ContextActionService:SetTitle("FireTaserAction", "⚡")
-ContextActionService:SetPosition("FireTaserAction", UDim2.new(1, -225, 1, -235))
+local taserActionBound = false
+
+local function unbindTaserAction()
+    if taserActionBound then
+        taserActionBound = false
+        ContextActionService:UnbindAction("FireTaserAction")
+    end
+end
+
+local function bindTaserAction()
+    if taserActionBound then return end
+    taserActionBound = true
+    ContextActionService:BindAction("FireTaserAction", handleTaserAction, true, Enum.KeyCode.ButtonR2)
+    ContextActionService:SetTitle("FireTaserAction", "⚡")
+    ContextActionService:SetPosition("FireTaserAction", UDim2.new(1, -225, 1, -235))
+end
+
+local function watchCharacterForTaser(char: Model)
+    if char:FindFirstChild("Taser") then
+        bindTaserAction()
+    else
+        unbindTaserAction()
+    end
+
+    char.ChildAdded:Connect(function(child)
+        if child.Name == "Taser" then
+            bindTaserAction()
+        end
+    end)
+
+    char.ChildRemoved:Connect(function(child)
+        if child.Name == "Taser" and not char:FindFirstChild("Taser") then
+            unbindTaserAction()
+        end
+    end)
+end
+
+if player.Character then
+    watchCharacterForTaser(player.Character)
+end
+player.CharacterAdded:Connect(watchCharacterForTaser)
+player.CharacterRemoving:Connect(unbindTaserAction)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
@@ -1734,7 +1773,7 @@ local function CreateMainUI()
                 titleLabel.Size = UDim2.new(1, -130, 0, 24)
                 titleLabel.Position = UDim2.new(0, 12, 0, 8)
                 titleLabel.BackgroundTransparency = 1
-                titleLabel.Text = contract.Title
+                titleLabel.Text = contract.TitleKey and Locale.Get(contract.TitleKey) or contract.Title
                 titleLabel.TextColor3 = isDone and Color3.fromRGB(140, 230, 170) or Color3.fromRGB(240, 245, 250)
                 titleLabel.Font = Enum.Font.GothamBold
                 titleLabel.TextSize = 13
@@ -1879,7 +1918,8 @@ local function CreateMainUI()
                 nameLabel.Size = UDim2.new(0.62, 0, 1, 0)
                 nameLabel.Position = UDim2.new(0, 12, 0, 0)
                 nameLabel.BackgroundTransparency = 1
-                nameLabel.Text = entry.DisplayName .. "  —  " .. entry.Status
+                local localizedStatus = entry.StatusKey and Locale.Get(entry.StatusKey) or Locale.Resolve(entry.Status)
+                nameLabel.Text = entry.DisplayName .. "  —  " .. localizedStatus
                 nameLabel.TextColor3 = Color3.fromRGB(230, 235, 240)
                 nameLabel.Font = Enum.Font.GothamMedium
                 nameLabel.TextSize = 12
@@ -1958,8 +1998,11 @@ local function CreateMainUI()
             if invModal.Visible then RefreshInventoryList() end
         end
         if message then
-            PlayLocalSFX("Pickup")
-            ShowToast(message)
+            local resolvedMessage = Locale.Resolve(message)
+            if resolvedMessage ~= "" then
+                PlayLocalSFX("Pickup")
+                ShowToast(resolvedMessage)
+            end
         end
     end)
 

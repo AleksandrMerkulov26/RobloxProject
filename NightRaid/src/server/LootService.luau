@@ -90,7 +90,7 @@ function LootService.ResetForRound(player: Player)
         inv.TotalWeight = 0
         inv.Items = {}
         inv.Escaped = false
-        Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("RoundResetNotice"))
+        Remotes.InventoryUpdated:FireClient(player, inv, { Key = "RoundResetNotice" })
     end
 end
 
@@ -139,7 +139,7 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
         local currentLoadout = getActiveLoadoutFn and getActiveLoadoutFn(player) or Config.Loadouts[1]
 
         if not LootLogic.CanAddItem(inv.TotalWeight, lootData.Weight, effectiveMaxWeight) then
-            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("BackpackFull"))
+            Remotes.InventoryUpdated:FireClient(player, inv, { Key = "BackpackFull" })
             return
         end
 
@@ -162,7 +162,8 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
         end
 
         itemPart:Destroy()
-        Remotes.InventoryUpdated:FireClient(player, inv, string.format("+%s ($%d)", itemName, lootData.Value))
+        local lootArg = if lootData.NameKey then { Key = lootData.NameKey } else lootData.Name
+        Remotes.InventoryUpdated:FireClient(player, inv, { Key = "LootPickedUpNotice", Args = { lootArg, lootData.Value } })
     end)
 end
 
@@ -191,8 +192,8 @@ function LootService.HandleFallDamage(player: Player, fallDistance: number)
         end
 
         for _, broken in ipairs(brokenItems) do
-            local brokenName = broken.NameKey and Locale.Get(broken.NameKey) or broken.Name
-            Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format("ItemBrokenFall", brokenName))
+            local brokenArg = if broken.NameKey then { Key = broken.NameKey } else broken.Name
+            Remotes.InventoryUpdated:FireClient(player, inv, { Key = "ItemBrokenFall", Args = { brokenArg } })
         end
     end
 end
@@ -220,10 +221,10 @@ function LootService.HandlePlayerDeath(player: Player, deathPosition: Vector3, s
         Remotes.InventoryUpdated:FireClient(
             player,
             inv,
-            Locale.Format("RaidEliminatedLootLost", lostValue)
+            { Key = "RaidEliminatedLootLost", Args = { lostValue } }
         )
     else
-        Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("RaidEliminated"))
+        Remotes.InventoryUpdated:FireClient(player, inv, { Key = "RaidEliminated" })
     end
 end
 
@@ -270,9 +271,9 @@ Remotes.DropItem.OnServerEvent:Connect(function(player: Player, itemIndex: any)
             currentLoadout.WalkSpeed,
             Config.MinWalkSpeed
         )
-        local droppedName = droppedItem.NameKey and Locale.Get(droppedItem.NameKey) or droppedItem.Name
+        local droppedArg = if droppedItem.NameKey then { Key = droppedItem.NameKey } else droppedItem.Name
         LootService.SpawnLootItem(droppedItem, hrp.Position + hrp.CFrame.LookVector * 3)
-        Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format("ItemDropped", droppedName))
+        Remotes.InventoryUpdated:FireClient(player, inv, { Key = "ItemDropped", Args = { droppedArg } })
     end
 end)
 
