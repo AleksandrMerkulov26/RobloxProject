@@ -124,7 +124,7 @@ function CosmeticsService.Init()
         end
 
         DataService.SetCosmetics(player, cos)
-        if not DataService.SavePlayerData(player, true) then
+        if DataService.IsPersistenceAvailable() and not DataService.SavePlayerData(player, true) then
             cash.Value = previousCash
             -- Restore the exact pre-purchase cosmetics state.
             DataService.SetCosmetics(player, previousCosmetics)
@@ -171,7 +171,7 @@ function CosmeticsService.Init()
         end
 
         DataService.SetCosmetics(player, updated)
-        if not DataService.SavePlayerData(player, true) then
+        if DataService.IsPersistenceAvailable() and not DataService.SavePlayerData(player, true) then
             DataService.SetCosmetics(player, previous)
             notifySaveFailure(player)
             DataService.ReleasePurchaseLock(player)

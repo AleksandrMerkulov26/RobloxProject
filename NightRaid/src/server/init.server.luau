@@ -7,6 +7,7 @@ Players.CharacterAutoLoads = false
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
+local HideoutDecoConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HideoutDecoConfig"))
 
 local Remotes = require(script:WaitForChild("Remotes"))
 local DataService = require(script:WaitForChild("DataService"))
@@ -280,6 +281,7 @@ local function InitPlayer(player: Player)
         Version = hideoutData.Version,
         Level = hideoutData.Level,
         Trophies = DataService.GetTrophies(player),
+        Decos = DataService.GetHideoutDecos(player),
     }
     local hideoutModel, spawnCFrame, dealerPrompt, stationPrompts = HideoutBuilder.Build(player.UserId, slot, buildPayload)
 
@@ -645,13 +647,8 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     if not hrp or not humanoid or humanoid.Health <= 0 or not counter or not counter:IsA("BasePart") then return end
     if (hrp.Position - counter.Position).Magnitude > 15 then return end
 
-    local DECO_PRICES: { [string]: number } = {
-        NeonSign = 1000,
-        ArmoredDoor = 2500,
-        TacticalMap = 1500,
-        GoldTrophyStand = 5000,
-    }
-    local price = DECO_PRICES[decoId]
+    local decoItem = HideoutDecoConfig.GetItem(decoId)
+    local price = decoItem and decoItem.Cost
     if not price then return end
     if not DataService.TryAcquirePurchaseLock(player) then return end
 
@@ -673,7 +670,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     local unlocked = DataService.UnlockHideoutDeco(player, decoId)
     if unlocked then
         cash.Value -= price
-        if not DataService.SavePlayerData(player, true) then
+        if DataService.IsPersistenceAvailable() and not DataService.SavePlayerData(player, true) then
             cash.Value = previousCash
             DataService.SetHideoutDecos(player, previousDecos)
             Remotes.HideoutDecoUpdated:FireClient(player, previousDecos)
@@ -686,7 +683,9 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
             return
         end
 
-        Remotes.HideoutDecoUpdated:FireClient(player, DataService.GetHideoutDecos(player))
+        local updatedDecos = DataService.GetHideoutDecos(player)
+        HideoutBuilder.UpdateDecos(player.UserId, updatedDecos)
+        Remotes.HideoutDecoUpdated:FireClient(player, updatedDecos)
     end
 
     DataService.ReleasePurchaseLock(player)

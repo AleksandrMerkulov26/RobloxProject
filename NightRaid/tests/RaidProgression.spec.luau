@@ -130,6 +130,7 @@ local ContractService = require("../src/shared/ContractService")
 local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 local CoopLogic = require("../src/shared/CoopLogic")
 local ReplayLogic = require("../src/shared/ReplayLogic")
+local HideoutDecoConfig = require("../src/shared/HideoutDecoConfig")
 local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
@@ -557,6 +558,12 @@ expect("Docks player (-42.5, 42.5) X projects to 75", dkPlayerX, 75)
 expect("Docks player (-42.5, 42.5) Z projects to 225", dkPlayerZ, 225)
 expect("Docks guard (42.5, -42.5) X projects to 225", dkGuardX, 225)
 expect("Docks guard (42.5, -42.5) Z projects to 75", dkGuardZ, 75)
+
+-- HideoutDecoConfig catalog & Locale key coverage.
+expect("hideout decor catalog has 4 items", #HideoutDecoConfig.Items, 4)
+expect("NeonSign deco exists with cost 1000", HideoutDecoConfig.GetItem("NeonSign") and HideoutDecoConfig.GetItem("NeonSign").Cost, 1000)
+expect("GoldTrophyStand deco exists", HideoutDecoConfig.GetItem("GoldTrophyStand") ~= nil, true)
+expect("unknown deco returns nil", HideoutDecoConfig.GetItem("UnknownDeco"), nil)
 
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)

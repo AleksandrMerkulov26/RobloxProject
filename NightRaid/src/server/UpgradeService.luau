@@ -35,7 +35,7 @@ function UpgradeService.Init()
             DataService.SetUpgrades(player, upg)
 
             -- Keep the purchase lock until persistence and rollback are complete.
-            if not DataService.SavePlayerData(player, true) then
+            if DataService.IsPersistenceAvailable() and not DataService.SavePlayerData(player, true) then
                 cash.Value = previousCash
                 upgDict[upgradeKey] = previousLevel
                 DataService.SetUpgrades(player, upg)

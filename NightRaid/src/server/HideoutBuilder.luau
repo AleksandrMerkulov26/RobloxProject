@@ -128,6 +128,9 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     model.Name = "Hideout_" .. tostring(userId)
     model:SetAttribute("OwnerUserId", userId)
     model:SetAttribute("Level", savedData.Level or 1)
+    model:SetAttribute("OriginX", plotPosition.X)
+    model:SetAttribute("OriginY", plotPosition.Y)
+    model:SetAttribute("OriginZ", plotPosition.Z)
 
     local hideouts = workspace:FindFirstChild("Hideouts")
     if not hideouts then
@@ -240,8 +243,53 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     prompt.RequiresLineOfSight = false
     prompt.Parent = counter
 
+    HideoutBuilder.UpdateDecos(userId, savedData.Decos or {})
+
     local spawnCFrame = CFrame.new(x, y + 5, z + 20)
     return model, spawnCFrame, prompt, stationPrompts
+end
+
+function HideoutBuilder.UpdateDecos(userId: number, decos: { [string]: boolean })
+    local hideouts = workspace:FindFirstChild("Hideouts")
+    local model = hideouts and hideouts:FindFirstChild("Hideout_" .. tostring(userId))
+    if not model then return end
+
+    local x = model:GetAttribute("OriginX") :: number?
+    local y = model:GetAttribute("OriginY") :: number?
+    local z = model:GetAttribute("OriginZ") :: number?
+    if not x or not y or not z then return end
+
+    local existingFolder = model:FindFirstChild("HideoutDecos")
+    if existingFolder then
+        existingFolder:Destroy()
+    end
+
+    local decoFolder = Instance.new("Folder")
+    decoFolder.Name = "HideoutDecos"
+    decoFolder.Parent = model
+
+    if decos.NeonSign then
+        local glowBar = createPart(decoFolder, "Deco_NeonSign", Vector3.new(26, 0.5, 0.5), Vector3.new(x, y + 17, z - 25), Color3.fromRGB(0, 255, 190), Enum.Material.Neon, { canCollide = false })
+        local l = Instance.new("PointLight")
+        l.Color = Color3.fromRGB(0, 255, 190)
+        l.Range = 22
+        l.Brightness = 2
+        l.Parent = glowBar
+    end
+
+    if decos.TacticalMap then
+        createPart(decoFolder, "Deco_TacticalMapBase", Vector3.new(8, 2.2, 6), Vector3.new(x, y + 3.1, z + 2), COLORS.dark, Enum.Material.Metal)
+        createPart(decoFolder, "Deco_TacticalMapHolo", Vector3.new(7, 0.2, 5), Vector3.new(x, y + 4.3, z + 2), Color3.fromRGB(60, 210, 255), Enum.Material.Neon, { canCollide = false })
+    end
+
+    if decos.ArmoredDoor then
+        createPart(decoFolder, "Deco_ArmoredDoorFrame", Vector3.new(12, 12, 1.5), Vector3.new(x, y + 8, z + 26), Color3.fromRGB(70, 78, 92), Enum.Material.DiamondPlate)
+        createPart(decoFolder, "Deco_ArmoredDoorTrim", Vector3.new(12.4, 0.6, 1.8), Vector3.new(x, y + 14, z + 26), Color3.fromRGB(240, 170, 40), Enum.Material.Metal)
+    end
+
+    if decos.GoldTrophyStand then
+        createPart(decoFolder, "Deco_GoldTrophyTrim", Vector3.new(30, 0.35, 4.2), Vector3.new(x, y + 1.6, z - 21), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, { canCollide = false })
+    end
 end
 
 function HideoutBuilder.UpdateTrophy(userId: number, trophyId: string)
