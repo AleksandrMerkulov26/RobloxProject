@@ -11,6 +11,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local CosmeticsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CosmeticsConfig"))
+local ReplayLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ReplayLogic"))
 
 local player = Players.LocalPlayer
 
@@ -1054,14 +1055,11 @@ local function CreateMainUI()
         task.spawn(function()
             for _, f in ipairs(frames) do
                 if not replayModal.Visible or not isPlayingReplay then break end
-                -- Преобразование мировых координат (-80..+80) в координаты канваса (0..300)
-                local px = math.clamp((f.PX + 80) / 160 * 300, 0, 300)
-                local pz = math.clamp((f.PZ + 80) / 160 * 300, 0, 300)
+                local px, pz = ReplayLogic.WorldToCanvas(f.PX, f.PZ, f.FloorX, f.FloorZ, 300, 300)
                 playerDot.Position = UDim2.new(0, px, 0, pz)
                 playerDot.BackgroundColor3 = f.Downed and Color3.fromRGB(255, 180, 50) or Color3.fromRGB(0, 255, 150)
 
-                local gx = math.clamp((f.GX + 80) / 160 * 300, 0, 300)
-                local gz = math.clamp((f.GZ + 80) / 160 * 300, 0, 300)
+                local gx, gz = ReplayLogic.WorldToCanvas(f.GX, f.GZ, f.FloorX, f.FloorZ, 300, 300)
                 guardDot.Position = UDim2.new(0, gx, 0, gz)
 
                 task.wait(0.1)

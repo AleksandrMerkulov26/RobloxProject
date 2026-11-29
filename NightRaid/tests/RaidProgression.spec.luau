@@ -129,6 +129,7 @@ local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local ContractService = require("../src/shared/ContractService")
 local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 local CoopLogic = require("../src/shared/CoopLogic")
+local ReplayLogic = require("../src/shared/ReplayLogic")
 local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
@@ -465,6 +466,85 @@ expect("per-player RU resolves player-name arg", RealLocale.Resolve(revivePayloa
 expect("missing key does not crash Locale.Get", RealLocale.Get("UnknownKey_Test", "ru"), "UnknownKey_Test")
 expect("missing key does not crash Locale.Resolve", RealLocale.Resolve({ Key = "UnknownKey_Test", Args = { 1 } }, "en"), "UnknownKey_Test")
 expect("nil payload resolves safely to empty string", RealLocale.Resolve(nil, "en"), "")
+
+-- Map geometry & bounds checks (RoofY headroom & FloorSize bounds).
+for _, mapCfg in ipairs(MapConfigs.GetMapList()) do
+    local halfX = mapCfg.FloorSize.X / 2
+    local halfZ = mapCfg.FloorSize.Z / 2
+    local roofBottom = (mapCfg.RoofY or 34) - 1
+    expect(mapCfg.Id .. " defines RoofY", type(mapCfg.RoofY) == "number", true)
+    expect(mapCfg.Id .. " extraction within bounds", math.abs(mapCfg.ExtractionPos.X) <= halfX and math.abs(mapCfg.ExtractionPos.Z) <= halfZ, true)
+
+    local allSpawnsValid = true
+    local spawnLists = {
+        mapCfg.KeycardSpawns,
+        mapCfg.WeaponSpawns,
+        mapCfg.AdditionalLootSpawns,
+        mapCfg.Vault.LootPositions,
+        mapCfg.GuardSpawns,
+        mapCfg.GuardWaypoints,
+    }
+    for _, list in ipairs(spawnLists) do
+        for _, pos in ipairs(list) do
+            if pos.Y >= roofBottom or math.abs(pos.X) > halfX or math.abs(pos.Z) > halfZ then
+                allSpawnsValid = false
+                break
+            end
+        end
+    end
+    expect(mapCfg.Id .. " all spawns/waypoints below roof and inside floor bounds", allSpawnsValid, true)
+end
+
+-- Replay minimap bounds & coordinate projection tests across Warehouse (160), Archive (150), Docks (170).
+local replayMaps = {
+    { Id = "Warehouse", Size = 160 },
+    { Id = "Archive", Size = 150 },
+    { Id = "Docks", Size = 170 },
+}
+for _, m in ipairs(replayMaps) do
+    local half = m.Size / 2
+    local minX, minZ = ReplayLogic.WorldToCanvas(-half, -half, m.Size, m.Size, 300, 300)
+    expect(m.Id .. " min X maps to 0", minX, 0)
+    expect(m.Id .. " min Z maps to 0", minZ, 0)
+
+    local maxX, maxZ = ReplayLogic.WorldToCanvas(half, half, m.Size, m.Size, 300, 300)
+    expect(m.Id .. " max X maps to 300", maxX, 300)
+    expect(m.Id .. " max Z maps to 300", maxZ, 300)
+
+    local midX, midZ = ReplayLogic.WorldToCanvas(0, 0, m.Size, m.Size, 300, 300)
+    expect(m.Id .. " center X maps to 150", midX, 150)
+    expect(m.Id .. " center Z maps to 150", midZ, 150)
+end
+
+-- Independent player and guard coordinate projections across Warehouse (160), Archive (150), Docks (170).
+local whPlayerX, whPlayerZ = ReplayLogic.WorldToCanvas(-40, 20, 160, 160, 300, 300)
+local whGuardX, whGuardZ = ReplayLogic.WorldToCanvas(40, -60, 160, 160, 300, 300)
+expect("Warehouse player (-40, 20) X projects to 75", whPlayerX, 75)
+expect("Warehouse player (-40, 20) Z projects to 187.5", whPlayerZ, 187.5)
+expect("Warehouse guard (40, -60) X projects to 225", whGuardX, 225)
+expect("Warehouse guard (40, -60) Z projects to 37.5", whGuardZ, 37.5)
+
+local arPlayerX, arPlayerZ = ReplayLogic.WorldToCanvas(-30, 45, 150, 150, 300, 300)
+local arGuardX, arGuardZ = ReplayLogic.WorldToCanvas(15, -60, 150, 150, 300, 300)
+expect("Archive player (-30, 45) X projects to 90", arPlayerX, 90)
+expect("Archive player (-30, 45) Z projects to 240", arPlayerZ, 240)
+expect("Archive guard (15, -60) X projects to 180", arGuardX, 180)
+expect("Archive guard (15, -60) Z projects to 30", arGuardZ, 30)
+
+local dkPlayerX, dkPlayerZ = ReplayLogic.WorldToCanvas(-42.5, 42.5, 170, 170, 300, 300)
+local dkGuardX, dkGuardZ = ReplayLogic.WorldToCanvas(42.5, -42.5, 170, 170, 300, 300)
+expect("Docks player (-42.5, 42.5) X projects to 75", dkPlayerX, 75)
+expect("Docks player (-42.5, 42.5) Z projects to 225", dkPlayerZ, 225)
+expect("Docks guard (42.5, -42.5) X projects to 225", dkGuardX, 225)
+expect("Docks guard (42.5, -42.5) Z projects to 75", dkGuardZ, 75)
+
+local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
+expect("out-of-bounds negative X clamps to 0", oobNegX, 0)
+expect("out-of-bounds negative Z clamps to 0", oobNegZ, 0)
+
+local oobPosX, oobPosZ = ReplayLogic.WorldToCanvas(500, 500, 160, 160, 300, 300)
+expect("out-of-bounds positive X clamps to 300", oobPosX, 300)
+expect("out-of-bounds positive Z clamps to 300", oobPosZ, 300)
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then

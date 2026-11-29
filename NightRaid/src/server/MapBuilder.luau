@@ -87,7 +87,7 @@ function MapBuilder.BuildMap(
     end
 
     -- 3. Крыша
-    createPart("Roof", Vector3.new(mapConfig.FloorSize.X, 2, mapConfig.FloorSize.Z), Vector3.new(0, 34, 0), Color3.fromRGB(20, 22, 25), Enum.Material.Metal)
+    createPart("Roof", Vector3.new(mapConfig.FloorSize.X, 2, mapConfig.FloorSize.Z), Vector3.new(0, mapConfig.RoofY or 34, 0), Color3.fromRGB(20, 22, 25), Enum.Material.Metal)
 
     -- 4. Опорные колонны
     for _, pPos in ipairs(mapConfig.Pillars) do
