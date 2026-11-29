@@ -5,6 +5,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
 local TEST_MODE = RunService:IsStudio()
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -105,11 +106,15 @@ task.spawn(function()
     end)
 end)
 
+local sfxVolumeMultiplier = 1.0
+
 local function PlayLocalSFX(soundType: string)
+    if sfxVolumeMultiplier <= 0 then return end
     local template = soundTemplates[soundType]
     if not template then return end
 
     local sound = template:Clone()
+    sound.Volume = template.Volume * sfxVolumeMultiplier
     sound.Parent = workspace.CurrentCamera or SoundService
     pcall(function()
         sound:Play()
@@ -549,8 +554,13 @@ local function handleSmokeAction(_actionName: string, inputState: Enum.UserInput
     return Enum.ContextActionResult.Pass
 end
 
+local activeModalCloseHook: (() -> boolean)? = nil
+
 local function handleCrouchAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
     if inputState == Enum.UserInputState.Begin then
+        if activeModalCloseHook and activeModalCloseHook() then
+            return Enum.ContextActionResult.Sink
+        end
         ToggleCrouch()
         return Enum.ContextActionResult.Sink
     end
@@ -701,15 +711,25 @@ local function CreateMainUI()
     healthText.TextSize = 10
     healthText.ZIndex = 3
 
+    local currentHp = 100
+    local currentMaxHp = 100
+    local currentAlertLevel = 0
+    local currentExtractionMode = "inactive"
+    local currentExtractionRemaining = 0
+    local currentDownedRemaining = 30
+    local lastSummaryData: { Escaped: boolean, LootValue: number, ItemCount: number, TotalCash: number }? = nil
+
     local function bindHealthBar(char: Model)
         local hum = char:WaitForChild("Humanoid", 5) :: Humanoid?
         if not hum then return end
         local function updateHealth()
             local maxHp = math.max(1, hum.MaxHealth)
             local hp = math.clamp(hum.Health, 0, maxHp)
+            currentHp = math.ceil(hp)
+            currentMaxHp = math.ceil(maxHp)
             local ratio = hp / maxHp
             healthBarFill.Size = UDim2.new(ratio, 0, 1, 0)
-            healthText.Text = Locale.Format("HealthLabel", math.ceil(hp), math.ceil(maxHp))
+            healthText.Text = Locale.Format("HealthLabel", currentHp, currentMaxHp)
             if ratio <= 0.3 then
                 healthBarFill.BackgroundColor3 = Color3.fromRGB(235, 65, 65)
             elseif ratio <= 0.6 then
@@ -830,6 +850,7 @@ local function CreateMainUI()
     alertLabel.BackgroundTransparency = 1
 
     alertLevelChangedEvent.OnClientEvent:Connect(function(level: number)
+        currentAlertLevel = level
         alertLabel.Text = Locale.Format("AlertLevelText", level)
         if level >= 75 then
             alertLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
@@ -853,6 +874,7 @@ local function CreateMainUI()
                 task.spawn(function()
                     while downedGeneration == myGen and downedBanner.Visible do
                         local left = math.max(0, math.ceil(bleedEnd - os.clock()))
+                        currentDownedRemaining = left
                         downedTimerLabel.Text = Locale.Format("DownedBannerTimer", left)
                         if left <= 0 then break end
                         task.wait(0.5)
@@ -1292,21 +1314,397 @@ local function CreateMainUI()
         loadoutScroll.CanvasSize = UDim2.new(0, 0, 0, #Config.Loadouts * 86)
     end
 
+    local previousSelectedByModal: { [GuiObject]: GuiObject? } = {}
+
+    local function openModalWithFocus(modal: GuiObject, defaultTarget: GuiObject)
+        modal.Visible = true
+        if UserInputService.GamepadEnabled then
+            local currentSelected = GuiService.SelectedObject
+            if currentSelected and not currentSelected:IsDescendantOf(modal) then
+                previousSelectedByModal[modal] = currentSelected
+            end
+            GuiService.SelectedObject = defaultTarget
+        end
+    end
+
+    local function closeModalWithFocus(modal: GuiObject)
+        modal.Visible = false
+        local prev = previousSelectedByModal[modal]
+        previousSelectedByModal[modal] = nil
+        if UserInputService.GamepadEnabled then
+            if prev and prev.Parent and prev:IsDescendantOf(hud) then
+                GuiService.SelectedObject = prev
+            elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(modal) then
+                GuiService.SelectedObject = nil
+            end
+        end
+    end
+
     local loadoutsButton = Instance.new("TextButton")
     loadoutsButton.Parent = card
-    loadoutsButton.Size = UDim2.new(0, 108, 0, 24)
-    loadoutsButton.Position = UDim2.new(1, -118, 0, 166)
+    loadoutsButton.Size = UDim2.new(0, 96, 0, 24)
+    loadoutsButton.Position = UDim2.new(1, -104, 0, 166)
     loadoutsButton.Text = Locale.Get("LoadoutsButton")
-    loadoutsButton.TextSize = 11
+    loadoutsButton.TextSize = 10
     loadoutsButton.Font = Enum.Font.GothamBold
     loadoutsButton.TextColor3 = Color3.fromRGB(255, 255, 255)
     loadoutsButton.BackgroundColor3 = Color3.fromRGB(45, 85, 125)
     loadoutsButton.ZIndex = 10
+    loadoutsButton.Selectable = true
     Instance.new("UICorner", loadoutsButton).CornerRadius = UDim.new(0, 5)
-    loadoutsButton.MouseButton1Click:Connect(function()
-        loadoutModal.Visible = not loadoutModal.Visible
-        if loadoutModal.Visible then RefreshLoadoutsUI() end
+    loadoutsButton.Activated:Connect(function()
+        if loadoutModal.Visible then
+            closeModalWithFocus(loadoutModal)
+        else
+            RefreshLoadoutsUI()
+            openModalWithFocus(loadoutModal, loadoutClose)
+        end
     end)
+
+    -- Guide / Onboarding Modal ([H] or Guide button) — responsive with ScrollingFrame
+    local helpModal = Instance.new("Frame")
+    helpModal.Name = "HelpModal"
+    helpModal.Parent = hud
+    helpModal.Size = UDim2.fromScale(0.88, 0.72)
+    helpModal.AnchorPoint = Vector2.new(0.5, 0.5)
+    helpModal.Position = UDim2.fromScale(0.5, 0.5)
+    helpModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
+    helpModal.Visible = false
+    helpModal.ZIndex = 90
+    Instance.new("UICorner", helpModal).CornerRadius = UDim.new(0, 12)
+    local helpSizeConstraint = Instance.new("UISizeConstraint")
+    helpSizeConstraint.MaxSize = Vector2.new(520, 380)
+    helpSizeConstraint.MinSize = Vector2.new(260, 220)
+    helpSizeConstraint.Parent = helpModal
+
+    local helpTitle = Instance.new("TextLabel")
+    helpTitle.Parent = helpModal
+    helpTitle.Size = UDim2.new(1, -36, 0, 36)
+    helpTitle.Position = UDim2.fromOffset(18, 10)
+    helpTitle.BackgroundTransparency = 1
+    helpTitle.Text = Locale.Get("HelpTitle")
+    helpTitle.TextColor3 = Color3.fromRGB(0, 255, 180)
+    helpTitle.Font = Enum.Font.GothamBlack
+    helpTitle.TextSize = 16
+    helpTitle.TextScaled = false
+    helpTitle.TextWrapped = true
+    helpTitle.TextXAlignment = Enum.TextXAlignment.Left
+    helpTitle.ZIndex = 91
+
+    local helpScroll = Instance.new("ScrollingFrame")
+    helpScroll.Parent = helpModal
+    helpScroll.Size = UDim2.new(1, -32, 1, -112)
+    helpScroll.Position = UDim2.fromOffset(16, 52)
+    helpScroll.BackgroundTransparency = 1
+    helpScroll.BorderSizePixel = 0
+    helpScroll.ScrollBarThickness = 5
+    helpScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    helpScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    helpScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    helpScroll.Selectable = false
+    helpScroll.ZIndex = 91
+
+    local helpBody = Instance.new("TextLabel")
+    helpBody.Parent = helpScroll
+    helpBody.Size = UDim2.new(1, -10, 0, 0)
+    helpBody.AutomaticSize = Enum.AutomaticSize.Y
+    helpBody.BackgroundTransparency = 1
+    helpBody.Text = Locale.Get("HelpBody")
+    helpBody.TextColor3 = Color3.fromRGB(225, 232, 240)
+    helpBody.Font = Enum.Font.GothamMedium
+    helpBody.TextSize = 13
+    helpBody.TextWrapped = true
+    helpBody.TextXAlignment = Enum.TextXAlignment.Left
+    helpBody.TextYAlignment = Enum.TextYAlignment.Top
+    helpBody.ZIndex = 92
+
+    local helpClose = Instance.new("TextButton")
+    helpClose.Parent = helpModal
+    helpClose.Size = UDim2.fromOffset(140, 36)
+    helpClose.AnchorPoint = Vector2.new(0.5, 1)
+    helpClose.Position = UDim2.new(0.5, 0, 1, -14)
+    helpClose.Text = Locale.Get("HelpClose")
+    helpClose.BackgroundColor3 = Color3.fromRGB(35, 135, 95)
+    helpClose.TextColor3 = Color3.new(1, 1, 1)
+    helpClose.Font = Enum.Font.GothamBold
+    helpClose.TextSize = 13
+    helpClose.Selectable = true
+    helpClose.ZIndex = 92
+    Instance.new("UICorner", helpClose).CornerRadius = UDim.new(0, 6)
+    helpClose.Activated:Connect(function()
+        closeModalWithFocus(helpModal)
+    end)
+
+    local helpButton = Instance.new("TextButton")
+    helpButton.Parent = card
+    helpButton.Size = UDim2.fromOffset(72, 24)
+    helpButton.Position = UDim2.fromOffset(8, 166)
+    helpButton.Text = Locale.Get("HelpButton")
+    helpButton.TextSize = 10
+    helpButton.Font = Enum.Font.GothamBold
+    helpButton.TextColor3 = Color3.new(1, 1, 1)
+    helpButton.BackgroundColor3 = Color3.fromRGB(45, 110, 95)
+    helpButton.Selectable = true
+    helpButton.ZIndex = 10
+    Instance.new("UICorner", helpButton).CornerRadius = UDim.new(0, 5)
+    helpButton.Activated:Connect(function()
+        if helpModal.Visible then
+            closeModalWithFocus(helpModal)
+        else
+            openModalWithFocus(helpModal, helpClose)
+        end
+    end)
+
+    -- Settings Modal (SFX Volume + Language) — responsive with ScrollingFrame & Gamepad nav
+    local settingsModal = Instance.new("Frame")
+    settingsModal.Name = "SettingsModal"
+    settingsModal.Parent = hud
+    settingsModal.Size = UDim2.fromScale(0.86, 0.65)
+    settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+    settingsModal.Position = UDim2.fromScale(0.5, 0.5)
+    settingsModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
+    settingsModal.Visible = false
+    settingsModal.ZIndex = 90
+    Instance.new("UICorner", settingsModal).CornerRadius = UDim.new(0, 12)
+    local settingsSizeConstraint = Instance.new("UISizeConstraint")
+    settingsSizeConstraint.MaxSize = Vector2.new(430, 290)
+    settingsSizeConstraint.MinSize = Vector2.new(260, 200)
+    settingsSizeConstraint.Parent = settingsModal
+
+    local settingsTitle = Instance.new("TextLabel")
+    settingsTitle.Parent = settingsModal
+    settingsTitle.Size = UDim2.new(1, -60, 0, 38)
+    settingsTitle.Position = UDim2.fromOffset(18, 8)
+    settingsTitle.BackgroundTransparency = 1
+    settingsTitle.Text = Locale.Get("SettingsTitle")
+    settingsTitle.TextColor3 = Color3.fromRGB(240, 190, 70)
+    settingsTitle.Font = Enum.Font.GothamBlack
+    settingsTitle.TextSize = 16
+    settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+    settingsTitle.ZIndex = 91
+
+    local settingsClose = Instance.new("TextButton")
+    settingsClose.Parent = settingsModal
+    settingsClose.Size = UDim2.fromOffset(30, 30)
+    settingsClose.Position = UDim2.new(1, -40, 0, 10)
+    settingsClose.Text = "X"
+    settingsClose.BackgroundColor3 = Color3.fromRGB(140, 45, 45)
+    settingsClose.TextColor3 = Color3.new(1, 1, 1)
+    settingsClose.Font = Enum.Font.GothamBold
+    settingsClose.Selectable = true
+    settingsClose.ZIndex = 92
+    Instance.new("UICorner", settingsClose).CornerRadius = UDim.new(0, 6)
+    settingsClose.Activated:Connect(function()
+        closeModalWithFocus(settingsModal)
+    end)
+
+    local settingsScroll = Instance.new("ScrollingFrame")
+    settingsScroll.Parent = settingsModal
+    settingsScroll.Size = UDim2.new(1, -32, 1, -60)
+    settingsScroll.Position = UDim2.fromOffset(16, 48)
+    settingsScroll.BackgroundTransparency = 1
+    settingsScroll.BorderSizePixel = 0
+    settingsScroll.ScrollBarThickness = 4
+    settingsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    settingsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    settingsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+    settingsScroll.Selectable = false
+    settingsScroll.ZIndex = 91
+
+    local settingsLayout = Instance.new("UIListLayout")
+    settingsLayout.Padding = UDim.new(0, 8)
+    settingsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    settingsLayout.Parent = settingsScroll
+
+    local volLabel = Instance.new("TextLabel")
+    volLabel.Parent = settingsScroll
+    volLabel.LayoutOrder = 1
+    volLabel.Size = UDim2.new(1, 0, 0, 22)
+    volLabel.BackgroundTransparency = 1
+    volLabel.Text = Locale.Get("SettingsSfxVolume")
+    volLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+    volLabel.Font = Enum.Font.GothamBold
+    volLabel.TextSize = 12
+    volLabel.TextXAlignment = Enum.TextXAlignment.Left
+    volLabel.ZIndex = 92
+
+    local volRow = Instance.new("Frame")
+    volRow.Parent = settingsScroll
+    volRow.LayoutOrder = 2
+    volRow.Size = UDim2.new(1, 0, 0, 34)
+    volRow.BackgroundTransparency = 1
+    volRow.ZIndex = 92
+    local volRowLayout = Instance.new("UIListLayout")
+    volRowLayout.FillDirection = Enum.FillDirection.Horizontal
+    volRowLayout.Padding = UDim.new(0.03, 0)
+    volRowLayout.Parent = volRow
+
+    local volBtns: { { Mult: number, Btn: TextButton, Key: string } } = {}
+    local volSpecs = {
+        { Mult = 0, Key = "SettingsVolumeOff" },
+        { Mult = 0.5, Key = "SettingsVolumeLow" },
+        { Mult = 1.0, Key = "SettingsVolumeFull" },
+    }
+    local function refreshSettingsStyles()
+        for _, entry in ipairs(volBtns) do
+            local active = math.abs(sfxVolumeMultiplier - entry.Mult) < 0.01
+            entry.Btn.BackgroundColor3 = active and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+            entry.Btn.Text = Locale.Get(entry.Key)
+        end
+    end
+    for _, spec in ipairs(volSpecs) do
+        local b = Instance.new("TextButton")
+        b.Parent = volRow
+        b.Size = UDim2.new(0.31, 0, 1, 0)
+        b.Text = Locale.Get(spec.Key)
+        b.TextColor3 = Color3.new(1, 1, 1)
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 11
+        b.TextWrapped = true
+        b.Selectable = true
+        b.ZIndex = 92
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+        b.Activated:Connect(function()
+            sfxVolumeMultiplier = spec.Mult
+            refreshSettingsStyles()
+        end)
+        table.insert(volBtns, { Mult = spec.Mult, Btn = b, Key = spec.Key })
+    end
+
+    local langLabel = Instance.new("TextLabel")
+    langLabel.Parent = settingsScroll
+    langLabel.LayoutOrder = 3
+    langLabel.Size = UDim2.new(1, 0, 0, 22)
+    langLabel.BackgroundTransparency = 1
+    langLabel.Text = Locale.Get("SettingsLanguage")
+    langLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+    langLabel.Font = Enum.Font.GothamBold
+    langLabel.TextSize = 12
+    langLabel.TextXAlignment = Enum.TextXAlignment.Left
+    langLabel.ZIndex = 92
+
+    local langRow = Instance.new("Frame")
+    langRow.Parent = settingsScroll
+    langRow.LayoutOrder = 4
+    langRow.Size = UDim2.new(1, 0, 0, 36)
+    langRow.BackgroundTransparency = 1
+    langRow.ZIndex = 92
+    local langRowLayout = Instance.new("UIListLayout")
+    langRowLayout.FillDirection = Enum.FillDirection.Horizontal
+    langRowLayout.Padding = UDim.new(0.04, 0)
+    langRowLayout.Parent = langRow
+
+    local enBtn = Instance.new("TextButton")
+    enBtn.Parent = langRow
+    enBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    enBtn.Text = "English (EN)"
+    enBtn.TextColor3 = Color3.new(1, 1, 1)
+    enBtn.Font = Enum.Font.GothamBold
+    enBtn.TextSize = 12
+    enBtn.Selectable = true
+    enBtn.ZIndex = 92
+    Instance.new("UICorner", enBtn).CornerRadius = UDim.new(0, 6)
+
+    local ruBtn = Instance.new("TextButton")
+    ruBtn.Parent = langRow
+    ruBtn.Size = UDim2.new(0.48, 0, 1, 0)
+    ruBtn.Text = "Русский (RU)"
+    ruBtn.TextColor3 = Color3.new(1, 1, 1)
+    ruBtn.Font = Enum.Font.GothamBold
+    ruBtn.TextSize = 12
+    ruBtn.Selectable = true
+    ruBtn.ZIndex = 92
+    Instance.new("UICorner", ruBtn).CornerRadius = UDim.new(0, 6)
+
+    -- Wire explicit Gamepad directional navigation inside SettingsModal
+    settingsClose.NextSelectionDown = volBtns[3].Btn
+    volBtns[1].Btn.NextSelectionUp = settingsClose
+    volBtns[1].Btn.NextSelectionRight = volBtns[2].Btn
+    volBtns[1].Btn.NextSelectionDown = enBtn
+    volBtns[2].Btn.NextSelectionLeft = volBtns[1].Btn
+    volBtns[2].Btn.NextSelectionRight = volBtns[3].Btn
+    volBtns[2].Btn.NextSelectionUp = settingsClose
+    volBtns[2].Btn.NextSelectionDown = enBtn
+    volBtns[3].Btn.NextSelectionLeft = volBtns[2].Btn
+    volBtns[3].Btn.NextSelectionUp = settingsClose
+    volBtns[3].Btn.NextSelectionDown = ruBtn
+    enBtn.NextSelectionRight = ruBtn
+    enBtn.NextSelectionUp = volBtns[1].Btn
+    ruBtn.NextSelectionLeft = enBtn
+    ruBtn.NextSelectionUp = volBtns[3].Btn
+
+    local function updateLangBtnColors()
+        local isRu = Locale.GetLanguage() == "ru"
+        enBtn.BackgroundColor3 = (not isRu) and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+        ruBtn.BackgroundColor3 = isRu and Color3.fromRGB(40, 130, 95) or Color3.fromRGB(36, 42, 52)
+    end
+    updateLangBtnColors()
+    refreshSettingsStyles()
+
+    local settingsButton = Instance.new("TextButton")
+    settingsButton.Parent = card
+    settingsButton.Size = UDim2.fromOffset(54, 24)
+    settingsButton.Position = UDim2.fromOffset(86, 166)
+    settingsButton.Text = "⚙"
+    settingsButton.TextSize = 13
+    settingsButton.Font = Enum.Font.GothamBold
+    settingsButton.TextColor3 = Color3.new(1, 1, 1)
+    settingsButton.BackgroundColor3 = Color3.fromRGB(55, 62, 75)
+    settingsButton.Selectable = true
+    settingsButton.ZIndex = 10
+    Instance.new("UICorner", settingsButton).CornerRadius = UDim.new(0, 5)
+    settingsButton.Activated:Connect(function()
+        if settingsModal.Visible then
+            closeModalWithFocus(settingsModal)
+        else
+            openModalWithFocus(settingsModal, volBtns[1].Btn)
+        end
+    end)
+
+    enBtn.Activated:Connect(function()
+        Locale.SetLanguage("en")
+        updateLangBtnColors()
+    end)
+    ruBtn.Activated:Connect(function()
+        Locale.SetLanguage("ru")
+        updateLangBtnColors()
+    end)
+
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+            if settingsModal.Visible then
+                closeModalWithFocus(settingsModal)
+                return
+            elseif helpModal.Visible then
+                closeModalWithFocus(helpModal)
+                return
+            end
+        end
+        if gp then return end
+        if input.KeyCode == Enum.KeyCode.H then
+            if helpModal.Visible then
+                closeModalWithFocus(helpModal)
+            else
+                openModalWithFocus(helpModal, helpClose)
+            end
+        end
+    end)
+
+    activeModalCloseHook = function(): boolean
+        if settingsModal.Visible then
+            closeModalWithFocus(settingsModal)
+            return true
+        end
+        if helpModal.Visible then
+            closeModalWithFocus(helpModal)
+            return true
+        end
+        if loadoutModal.Visible then
+            closeModalWithFocus(loadoutModal)
+            return true
+        end
+        return false
+    end
 
     loadoutsUpdatedEvent.OnClientEvent:Connect(function(newOwnedLoadouts)
         if type(newOwnedLoadouts) == "table" then
@@ -2006,21 +2404,98 @@ local function CreateMainUI()
 
     extractionProgressEvent.OnClientEvent:Connect(function(remaining, completed)
         if completed then
+            currentExtractionMode = "success"
             extractionLabel.Text = Locale.Get("ExtractionSuccess")
         elseif remaining < 0 then
+            currentExtractionMode = "aborted"
             extractionLabel.Text = Locale.Get("ExtractionAborted")
         else
+            currentExtractionMode = "progress"
+            currentExtractionRemaining = remaining
             extractionLabel.Text = Locale.Format("ExtractionProgress", remaining)
         end
     end)
 
     raidSummaryEvent.OnClientEvent:Connect(function(escaped, lootValue, itemCount, totalCash)
+        lastSummaryData = {
+            Escaped = escaped == true,
+            LootValue = lootValue or 0,
+            ItemCount = itemCount or 0,
+            TotalCash = totalCash or 0,
+        }
         summaryTitle.Text = escaped and Locale.Get("SummarySuccessTitle") or Locale.Get("SummaryFailedTitle")
         summaryTitle.TextColor3 = escaped and Color3.fromRGB(0, 255, 180) or Color3.fromRGB(255, 130, 100)
         summaryDetails.Text = escaped
             and Locale.Format("SummarySuccessDetails", itemCount, lootValue, totalCash)
             or Locale.Format("SummaryFailedDetails", totalCash)
         summaryModal.Visible = true
+    end)
+
+    Locale.OnLanguageChanged(function()
+        lootLabel.Text = Locale.Format("LootLabel", currentInventoryData.TotalValue)
+        if cashValue then
+            cashLabel.Text = Locale.Format("BalanceLabel", cashValue.Value)
+        end
+        local effMax = LootLogic.GetEffectiveMaxWeight(currentLoadout.MaxWeight, currentUpgrades.Pockets)
+        weightLabel.Text = Locale.Format("WeightLabel", currentInventoryData.TotalWeight, effMax)
+        controlsHint.Text = Locale.Get("ControlsHint")
+        alertLabel.Text = Locale.Format("AlertLevelText", currentAlertLevel)
+        healthText.Text = Locale.Format("HealthLabel", currentHp, currentMaxHp)
+        if currentExtractionMode == "success" then
+            extractionLabel.Text = Locale.Get("ExtractionSuccess")
+        elseif currentExtractionMode == "aborted" then
+            extractionLabel.Text = Locale.Get("ExtractionAborted")
+        elseif currentExtractionMode == "progress" then
+            extractionLabel.Text = Locale.Format("ExtractionProgress", currentExtractionRemaining)
+        else
+            extractionLabel.Text = Locale.Get("ExtractionInactive")
+        end
+
+        downedTitle.Text = Locale.Get("DownedBannerTitle")
+        downedTimerLabel.Text = Locale.Format("DownedBannerTimer", currentDownedRemaining)
+        loadoutsButton.Text = Locale.Get("LoadoutsButton")
+        helpButton.Text = Locale.Get("HelpButton")
+        helpTitle.Text = Locale.Get("HelpTitle")
+        helpBody.Text = Locale.Get("HelpBody")
+        helpClose.Text = Locale.Get("HelpClose")
+        settingsTitle.Text = Locale.Get("SettingsTitle")
+        volLabel.Text = Locale.Get("SettingsSfxVolume")
+        langLabel.Text = Locale.Get("SettingsLanguage")
+        refreshSettingsStyles()
+        updateLangBtnColors()
+
+        title.Text = Locale.Get("BackpackTitle")
+        RefreshInventoryList()
+
+        loadoutTitle.Text = Locale.Get("LoadoutsTitle")
+        RefreshLoadoutsUI()
+
+        mTitle.Text = Locale.Get("MarketTitle")
+        RefreshMarketUI()
+
+        wTitle.Text = "🎭 " .. Locale.Get("WardrobeTitle")
+        RefreshWardrobeUI()
+
+        commandTitle.Text = Locale.Get("CommandTitle")
+        commandRefresh.Text = Locale.Get("CommandRefresh")
+        tabContractsBtn.Text = "📋 " .. Locale.Get("TabContracts")
+        tabLeaderboardBtn.Text = "🏆 " .. Locale.Get("TabLeaderboard")
+        tabSquadBtn.Text = "📡 " .. Locale.Get("TabSpectate")
+        if commandModal.Visible then
+            RefreshCommandRoom()
+        end
+
+        summaryClose.Text = Locale.Get("SummaryContinue")
+        replayButton.Text = Locale.Get("ViewReplayButton")
+        if lastSummaryData then
+            summaryTitle.Text = lastSummaryData.Escaped and Locale.Get("SummarySuccessTitle") or Locale.Get("SummaryFailedTitle")
+            summaryDetails.Text = lastSummaryData.Escaped
+                and Locale.Format("SummarySuccessDetails", lastSummaryData.ItemCount, lastSummaryData.LootValue, lastSummaryData.TotalCash)
+                or Locale.Format("SummaryFailedDetails", lastSummaryData.TotalCash)
+        end
+
+        repTitle.Text = Locale.Get("ReplayTitle")
+        repLegend.Text = Locale.Get("ReplayLegend")
     end)
 end
 
@@ -2065,12 +2540,40 @@ local function CreateTimerUI()
     startRaidButton.Visible = currentPhaseValue.Value == "LobbyPhase"
     Instance.new("UICorner", startRaidButton).CornerRadius = UDim.new(0, 8)
 
-    startRaidButton.MouseButton1Click:Connect(function()
+    local timerGeneration = 0
+    local activePhase = currentPhaseValue.Value
+    local activeFinishTime = 0
+    local requestingRaidStart = false
+
+    local function updateTimerTexts()
+        startRaidButton.Text = requestingRaidStart and Locale.Get("StartRaidRequest") or Locale.Get("StartRaidButton")
+        local left = math.max(0, math.ceil(activeFinishTime - os.clock()))
+        if activePhase == "LobbyPhase" then
+            if activeFinishTime > os.clock() then
+                phaseLabel.Text = Locale.Format("LobbyPhaseTimer", left)
+            else
+                phaseLabel.Text = Locale.Get("LobbyPhaseWaiting")
+            end
+            phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
+        elseif activePhase == "LootPhase" then
+            phaseLabel.Text = Locale.Format("LootPhaseTimer", left)
+            phaseLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
+        elseif activePhase == "ExtractionPhase" then
+            phaseLabel.Text = Locale.Format("ExtractionPhaseTimer", left)
+            phaseLabel.TextColor3 = Color3.fromRGB(0, 255, 140)
+        end
+    end
+
+    Locale.OnLanguageChanged(updateTimerTexts)
+
+    startRaidButton.Activated:Connect(function()
         if currentPhaseValue.Value ~= "LobbyPhase" then return end
+        requestingRaidStart = true
         startRaidButton.Active = false
         startRaidButton.Text = Locale.Get("StartRaidRequest")
         startRaidEvent:FireServer()
         task.delay(1.5, function()
+            requestingRaidStart = false
             if currentPhaseValue.Value == "LobbyPhase" then
                 startRaidButton.Active = true
                 startRaidButton.Text = Locale.Get("StartRaidButton")
@@ -2078,9 +2581,9 @@ local function CreateTimerUI()
         end)
     end)
 
-    local timerGeneration = 0
-
     stateChangedEvent.OnClientEvent:Connect(function(phase, dur)
+        activePhase = phase
+        requestingRaidStart = false
         startRaidButton.Visible = phase == "LobbyPhase"
         startRaidButton.Active = phase == "LobbyPhase"
         startRaidButton.Text = Locale.Get("StartRaidButton")
@@ -2091,20 +2594,10 @@ local function CreateTimerUI()
         end
         timerGeneration += 1
         local currentGeneration = timerGeneration
-        local finish = os.clock() + dur
+        activeFinishTime = os.clock() + dur
         task.spawn(function()
-            while currentGeneration == timerGeneration and os.clock() < finish do
-                local left = math.ceil(finish - os.clock())
-                if phase == "LobbyPhase" then
-                    phaseLabel.Text = Locale.Format("LobbyPhaseTimer", left)
-                    phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
-                elseif phase == "LootPhase" then
-                    phaseLabel.Text = Locale.Format("LootPhaseTimer", left)
-                    phaseLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-                elseif phase == "ExtractionPhase" then
-                    phaseLabel.Text = Locale.Format("ExtractionPhaseTimer", left)
-                    phaseLabel.TextColor3 = Color3.fromRGB(0, 255, 140)
-                end
+            while currentGeneration == timerGeneration and os.clock() < activeFinishTime do
+                updateTimerTexts()
                 task.wait(1)
             end
         end)
@@ -2194,11 +2687,34 @@ local function CreateNightEventUI()
         end)
     end
 
+    local lastEventId: string? = nil
+    local lastRawEventName: string? = nil
+    local lastRawEventDesc: string? = nil
+
+    local function resolveEventTexts(eventId: any, fallbackName: any, fallbackDesc: any): (string, string)
+        local nameKey = "Event_" .. tostring(eventId) .. "_Name"
+        local descKey = "Event_" .. tostring(eventId) .. "_Desc"
+        local translatedName = Locale.Get(nameKey)
+        local translatedDesc = Locale.Get(descKey)
+        local finalName = translatedName ~= nameKey and translatedName or tostring(fallbackName or "")
+        local finalDesc = translatedDesc ~= descKey and translatedDesc or tostring(fallbackDesc or "")
+        return finalName, finalDesc
+    end
+
+    Locale.OnLanguageChanged(function()
+        if banner.Visible and lastEventId then
+            local nameText, descText = resolveEventTexts(lastEventId, lastRawEventName, lastRawEventDesc)
+            title.Text = nameText
+            description.Text = descText
+        end
+    end)
+
     nightEventEvent.OnClientEvent:Connect(function(eventId, eventName, eventDescription)
-        local translatedName = Locale.Get("Event_" .. tostring(eventId) .. "_Name")
-        local translatedDesc = Locale.Get("Event_" .. tostring(eventId) .. "_Desc")
-        showEvent(translatedName ~= ("Event_" .. tostring(eventId) .. "_Name") and translatedName or eventName,
-                  translatedDesc ~= ("Event_" .. tostring(eventId) .. "_Desc") and translatedDesc or eventDescription)
+        lastEventId = tostring(eventId)
+        lastRawEventName = eventName
+        lastRawEventDesc = eventDescription
+        local finalName, finalDesc = resolveEventTexts(eventId, eventName, eventDescription)
+        showEvent(finalName, finalDesc)
     end)
 
     if currentNightEventValue.Value ~= "" then

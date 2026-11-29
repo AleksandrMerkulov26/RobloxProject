@@ -7,6 +7,7 @@ local Locale = {}
 export type Language = "en" | "ru"
 
 local currentLanguage: Language = "en"
+local languageListeners: { (Language) -> () } = {}
 
 -- Automatically detect language on client only; server remains language-neutral.
 if RunService:IsClient() then
@@ -22,7 +23,24 @@ end
 
 function Locale.SetLanguage(lang: Language)
     if lang == "ru" or lang == "en" then
-        currentLanguage = lang
+        if currentLanguage ~= lang then
+            currentLanguage = lang
+            for _, listener in ipairs(languageListeners) do
+                listener(lang)
+            end
+        end
+    end
+end
+
+function Locale.OnLanguageChanged(listener: (Language) -> ()): () -> ()
+    table.insert(languageListeners, listener)
+    return function()
+        for i, fn in ipairs(languageListeners) do
+            if fn == listener then
+                table.remove(languageListeners, i)
+                break
+            end
+        end
     end
 end
 
@@ -237,6 +255,22 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["Cosmetic_NeonGrapple_Desc"] = { en = "Glowing cyan grapple cable with neon trail.", ru = "Светящийся бирюзовый кабель захвата с неоновым шлейфом." },
     ["Cosmetic_GoldChain_Name"] = { en = "Golden Grapple Chain", ru = "Золотая цепь захвата" },
     ["Cosmetic_GoldChain_Desc"] = { en = "Heavy gold-plated chain for stylish grapples.", ru = "Тяжелая позолоченная цепь для самых стильных зацепов." },
+
+    -- Onboarding & Settings
+    ["HelpButton"] = { en = "Guide [H]", ru = "Гайд [H]" },
+    ["HelpTitle"] = { en = "NIGHTRAID — FIELD GUIDE", ru = "NIGHTRAID — ИНСТРУКТАЖ" },
+    ["HelpBody"] = {
+        en = "1. HIDEOUT: Visit Armory (Loadouts), Workshop (Upgrades), Wardrobe (Masks), and Command (Contracts & Leaderboard).\n2. START RAID: Press START RAID when ready.\n3. INFILTRATE: Grab loot [E], crouch [C] to reduce noise, grapple [Q] to high ground, and use smoke [G] or Taser [LMB] on guards.\n4. VAULT: Find the Security Keycard or crack the vault door (triggers alarm!).\n5. EXTRACT: Reach the green Extraction Zone during the final 30s and survive 5s to keep your loot and build your Streak!",
+        ru = "1. УБЕЖИЩЕ: Посетите Арсенал (комплекты), Мастерскую (апгрейды), Гардероб (маски) и Управление (контракты и рейтинг).\n2. СТАРТ РЕЙДА: Нажмите НАЧАТЬ РЕЙД.\n3. ПРОНИКНОВЕНИЕ: Собирайте добычу [E], приседайте [C] для скрытности, используйте крюк [Q], дым [G] и тайзер [ЛКМ].\n4. ХРАНИЛИЩЕ: Найдите ключ-карту охраны или взломайте дверь (включит тревогу!).\n5. ЭВАКУАЦИЯ: Доберитесь до зелёной зоны за последние 30 сек и удержитесь 5 сек, чтобы сохранить добычу и серию!"
+    },
+    ["HelpClose"] = { en = "Got it", ru = "Понятно" },
+    ["SettingsButton"] = { en = "Settings", ru = "Настройки" },
+    ["SettingsTitle"] = { en = "SETTINGS", ru = "НАСТРОЙКИ" },
+    ["SettingsSfxVolume"] = { en = "SFX Volume", ru = "Громкость эффектов" },
+    ["SettingsLanguage"] = { en = "Interface Language", ru = "Язык интерфейса" },
+    ["SettingsVolumeOff"] = { en = "Mute (0%)", ru = "Без звука (0%)" },
+    ["SettingsVolumeLow"] = { en = "50%", ru = "50%" },
+    ["SettingsVolumeFull"] = { en = "100%", ru = "100%" },
 }
 
 function Locale.Get(key: string, lang: Language?): string

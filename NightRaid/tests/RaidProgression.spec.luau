@@ -467,6 +467,26 @@ expect("missing key does not crash Locale.Get", RealLocale.Get("UnknownKey_Test"
 expect("missing key does not crash Locale.Resolve", RealLocale.Resolve({ Key = "UnknownKey_Test", Args = { 1 } }, "en"), "UnknownKey_Test")
 expect("nil payload resolves safely to empty string", RealLocale.Resolve(nil, "en"), "")
 
+-- Live language switching & OnLanguageChanged listener behavior.
+local observedLangs = {}
+local unsub = RealLocale.OnLanguageChanged(function(newLang)
+    table.insert(observedLangs, newLang)
+end)
+RealLocale.SetLanguage("en")
+expect("setting identical language does not fire listener", #observedLangs, 0)
+RealLocale.SetLanguage("ru")
+expect("switching EN -> RU fires listener", #observedLangs, 1)
+expect("listener receives ru", observedLangs[1], "ru")
+expect("HelpTitle updates immediately to RU", RealLocale.Get("HelpTitle"), "NIGHTRAID — ИНСТРУКТАЖ")
+RealLocale.SetLanguage("en")
+expect("switching RU -> EN fires listener", #observedLangs, 2)
+expect("listener receives en", observedLangs[2], "en")
+expect("HelpTitle updates immediately to EN", RealLocale.Get("HelpTitle"), "NIGHTRAID — FIELD GUIDE")
+unsub()
+RealLocale.SetLanguage("ru")
+expect("unsubscribed listener does not fire", #observedLangs, 2)
+RealLocale.SetLanguage("en")
+
 -- Map geometry & bounds checks (RoofY headroom & FloorSize bounds).
 for _, mapCfg in ipairs(MapConfigs.GetMapList()) do
     local halfX = mapCfg.FloorSize.X / 2
