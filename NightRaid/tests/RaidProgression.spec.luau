@@ -516,10 +516,27 @@ for _, m in ipairs(replayMaps) do
     expect(m.Id .. " center Z maps to 150", midZ, 150)
 end
 
-local pCanvasX, pCanvasZ = ReplayLogic.WorldToCanvas(-30, 45, 150, 150, 300, 300)
-local gCanvasX, gCanvasZ = ReplayLogic.WorldToCanvas(-30, 45, 150, 150, 300, 300)
-expect("player and guard X project identically", pCanvasX, gCanvasX)
-expect("player and guard Z project identically", pCanvasZ, gCanvasZ)
+-- Independent player and guard coordinate projections across Warehouse (160), Archive (150), Docks (170).
+local whPlayerX, whPlayerZ = ReplayLogic.WorldToCanvas(-40, 20, 160, 160, 300, 300)
+local whGuardX, whGuardZ = ReplayLogic.WorldToCanvas(40, -60, 160, 160, 300, 300)
+expect("Warehouse player (-40, 20) X projects to 75", whPlayerX, 75)
+expect("Warehouse player (-40, 20) Z projects to 187.5", whPlayerZ, 187.5)
+expect("Warehouse guard (40, -60) X projects to 225", whGuardX, 225)
+expect("Warehouse guard (40, -60) Z projects to 37.5", whGuardZ, 37.5)
+
+local arPlayerX, arPlayerZ = ReplayLogic.WorldToCanvas(-30, 45, 150, 150, 300, 300)
+local arGuardX, arGuardZ = ReplayLogic.WorldToCanvas(15, -60, 150, 150, 300, 300)
+expect("Archive player (-30, 45) X projects to 90", arPlayerX, 90)
+expect("Archive player (-30, 45) Z projects to 240", arPlayerZ, 240)
+expect("Archive guard (15, -60) X projects to 180", arGuardX, 180)
+expect("Archive guard (15, -60) Z projects to 30", arGuardZ, 30)
+
+local dkPlayerX, dkPlayerZ = ReplayLogic.WorldToCanvas(-42.5, 42.5, 170, 170, 300, 300)
+local dkGuardX, dkGuardZ = ReplayLogic.WorldToCanvas(42.5, -42.5, 170, 170, 300, 300)
+expect("Docks player (-42.5, 42.5) X projects to 75", dkPlayerX, 75)
+expect("Docks player (-42.5, 42.5) Z projects to 225", dkPlayerZ, 225)
+expect("Docks guard (42.5, -42.5) X projects to 225", dkGuardX, 225)
+expect("Docks guard (42.5, -42.5) Z projects to 75", dkGuardZ, 75)
 
 local oobNegX, oobNegZ = ReplayLogic.WorldToCanvas(-500, -500, 160, 160, 300, 300)
 expect("out-of-bounds negative X clamps to 0", oobNegX, 0)
