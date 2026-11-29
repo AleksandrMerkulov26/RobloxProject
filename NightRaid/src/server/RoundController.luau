@@ -448,9 +448,39 @@ function RoundController.StartGameLoop()
                                 -- Запись в еженедельный лидерборд
                                 LeaderboardService.RecordPlayerCash(player.UserId, cash and cash.Value or 0)
 
-                                task.spawn(function()
-                                    DataService.SavePlayerData(player)
-                                end)
+                                -- Save the extraction outcome before showing the success summary.
+                                -- If DataStore is temporarily unavailable, keep the in-memory reward
+                                -- and retry a few times; autosave and PlayerRemoving remain fallbacks.
+                                if DataService.IsPersistenceAvailable() then
+                                    local saved = DataService.SavePlayerData(player)
+                                    if not saved then
+                                        warn(string.format(
+                                            "[RoundController] Extraction reward save failed for %s; retrying.",
+                                            player.Name
+                                        ))
+                                        Remotes.InventoryUpdated:FireClient(
+                                            player,
+                                            inv,
+                                            "Награда начислена. Сохранение задерживается — повторяем попытку."
+                                        )
+
+                                        task.spawn(function()
+                                            for attempt = 1, 3 do
+                                                task.wait(attempt * 2)
+                                                if player.Parent ~= Players or not DataService.IsDataLoaded(player) then
+                                                    return
+                                                end
+                                                if DataService.SavePlayerData(player) then
+                                                    return
+                                                end
+                                            end
+                                            warn(string.format(
+                                                "[RoundController] Extraction reward for %s remains in memory; later autosave/final save may persist it.",
+                                                player.Name
+                                            ))
+                                        end)
+                                    end
+                                end
 
                                 local bonusPercent = LootLogic.GetStreakBonusPercent(prevStreak)
                                 if bonusPercent > 0 then
