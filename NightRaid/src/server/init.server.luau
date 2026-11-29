@@ -554,13 +554,23 @@ end)
 
 Remotes.GrappleEffect.OnServerEvent:Connect(function(player: Player, targetPos: any, isActive: any)
     if typeof(isActive) ~= "boolean" then return end
+    if player.Parent ~= Players then return end
+
+    local phase = Remotes.CurrentPhase.Value
+    if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
     if eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
+
+    local char = player.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not humanoid or humanoid.Health <= 0 then return end
+
+    -- The grapple is cosmetic replication; rate-limit both start and stop
+    -- messages so a client cannot flood every other player's client.
+    if not canPerformAction(player, "GrappleEffect", 0.15) then return end
 
     if isActive then
         if not isFiniteVector3(targetPos) then return end
-        local char = player.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-        if not hrp then return end
 
         local curLoadout = LoadoutService.GetActiveLoadout(player)
         local maxDist = (curLoadout.GrappleDistance or 150) + 15
