@@ -68,6 +68,11 @@ local function flushCounters(waitForCompletion: boolean?)
         end
     end
 
+    if remaining == 0 then
+        counterFlushInProgress = false
+        return
+    end
+
     for statName, amt in pairs(snapshot) do
         if amt > 0 then
             task.spawn(function()
