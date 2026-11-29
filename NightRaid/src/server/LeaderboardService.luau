@@ -7,36 +7,84 @@ local LeaderboardService = {}
 
 local isStudio = RunService:IsStudio()
 local CashLeaderboardStore: OrderedDataStore? = nil
+local activeWeekKey = ""
+local inMemoryWeekKey = ""
 local inMemoryScores: { [number]: { Name: string, Cash: number } } = {}
 
-pcall(function()
-    CashLeaderboardStore = DataStoreService:GetOrderedDataStore("WeeklyCashLeaderboard_v1")
-end)
+-- A fixed seven-day UTC bucket. All servers calculate the same key,
+-- and the key changes automatically when a new week bucket begins.
+local function getWeekKey(): string
+    return tostring(math.floor(os.time() / 604800))
+end
+
+local function getCurrentLeaderboardStore(): OrderedDataStore?
+    local weekKey = getWeekKey()
+    if activeWeekKey == weekKey then
+        return CashLeaderboardStore
+    end
+
+    activeWeekKey = weekKey
+    CashLeaderboardStore = nil
+
+    local success, store = pcall(function()
+        return DataStoreService:GetOrderedDataStore("WeeklyCash_v2_" .. weekKey)
+    end)
+
+    if success then
+        CashLeaderboardStore = store
+    else
+        warn("[Leaderboard] Could not open weekly leaderboard store: " .. tostring(store))
+    end
+
+    return CashLeaderboardStore
+end
+
+local function resetInMemoryScoresForCurrentWeek()
+    local weekKey = getWeekKey()
+    if inMemoryWeekKey ~= weekKey then
+        inMemoryWeekKey = weekKey
+        inMemoryScores = {}
+    end
+end
 
 function LeaderboardService.RecordPlayerCash(userId: number, totalCash: number)
+    resetInMemoryScoresForCurrentWeek()
+
     local player = Players:GetPlayerByUserId(userId)
     local name = player and player.DisplayName or ("Player_" .. tostring(userId))
-    inMemoryScores[userId] = { Name = name, Cash = math.floor(totalCash) }
+    local score = math.floor(totalCash)
+    inMemoryScores[userId] = { Name = name, Cash = score }
 
-    if isStudio or not CashLeaderboardStore then return end
+    if isStudio then return end
+
+    local store = getCurrentLeaderboardStore()
+    if not store then
+        warn("[Leaderboard] Weekly store unavailable; keeping this score in server memory only.")
+        return
+    end
+
     task.spawn(function()
-        pcall(function()
-            if CashLeaderboardStore then
-                CashLeaderboardStore:SetAsync(tostring(userId), math.floor(totalCash))
-            end
+        local success, err = pcall(function()
+            store:SetAsync(tostring(userId), score)
         end)
+        if not success then
+            warn(string.format(
+                "[Leaderboard] Failed to record cash for user %d: %s",
+                userId,
+                tostring(err)
+            ))
+        end
     end)
 end
 
 function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: string, Value: number } }
+    resetInMemoryScoresForCurrentWeek()
     local results: { { UserId: number, UserName: string, Value: number } } = {}
 
-    if CashLeaderboardStore and not isStudio then
+    local store = if not isStudio then getCurrentLeaderboardStore() else nil
+    if store then
         local success, pages = pcall(function()
-            if CashLeaderboardStore then
-                return CashLeaderboardStore:GetSortedAsync(false, 10)
-            end
-            return nil
+            return store:GetSortedAsync(false, 10)
         end)
 
         if success and pages then
@@ -44,14 +92,18 @@ function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: strin
             for _, entry in ipairs(entries) do
                 local uid = tonumber(entry.key) or 0
                 local name = "Agent " .. tostring(uid)
-                local p = Players:GetPlayerByUserId(uid)
-                if p then
-                    name = p.DisplayName
+                local player = Players:GetPlayerByUserId(uid)
+                if player then
+                    name = player.DisplayName
                 else
-                    pcall(function()
-                        name = Players:GetNameFromUserIdAsync(uid)
+                    local nameSuccess, resolvedName = pcall(function()
+                        return Players:GetNameFromUserIdAsync(uid)
                     end)
+                    if nameSuccess then
+                        name = resolvedName
+                    end
                 end
+
                 table.insert(results, {
                     UserId = uid,
                     UserName = name,
@@ -59,6 +111,8 @@ function LeaderboardService.GetTopPlayers(): { { UserId: number, UserName: strin
                 })
             end
             return results
+        else
+            warn("[Leaderboard] Failed to read weekly leaderboard: " .. tostring(pages))
         end
     end
 
