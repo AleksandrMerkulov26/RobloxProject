@@ -149,6 +149,13 @@ RoundController.SetDependencies({
         end
     end,
     GetHideoutSpawn = getHideoutSpawn,
+    ApplyPlayerDamage = function(humanoid: Humanoid, damage: number)
+        if applyPlayerDamageFn then
+            applyPlayerDamageFn(humanoid, damage)
+        else
+            humanoid:TakeDamage(damage)
+        end
+    end,
 })
 
 local function AllocateHideoutSlot(player: Player): number
@@ -439,7 +446,8 @@ end
 
 -- Действия игрока: Тайзер, Дым, Шум
 Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
-    if Remotes.CurrentPhase.Value ~= "LootPhase" or eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
+    local phase = Remotes.CurrentPhase.Value
+    if (phase ~= "LootPhase" and phase ~= "ExtractionPhase") or eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
     if not isFiniteVector3(targetPos) then return end
     if not canPerformAction(player, "FireTaser", 1.0) then return end
 
@@ -458,8 +466,25 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
     rayParams.FilterDescendantsInstances = { char :: Instance }
     local hit = workspace:Raycast(hrp.Position, direction, rayParams)
 
-    local guard = workspace:FindFirstChild("GuardNPC")
-    if guard and guard.PrimaryPart and hit and hit.Instance:IsDescendantOf(guard) then
+    local stunnedTarget = false
+    if hit and hit.Instance then
+        local guard = workspace:FindFirstChild("GuardNPC")
+        if guard and guard.PrimaryPart and hit.Instance:IsDescendantOf(guard) then
+            stunnedTarget = true
+        else
+            local securityFolder = workspace:FindFirstChild("SecurityEntities")
+            if securityFolder then
+                for _, entity in securityFolder:GetChildren() do
+                    if entity.Name == "PatrolDog" and hit.Instance:IsDescendantOf(entity) then
+                        stunnedTarget = true
+                        break
+                    end
+                end
+            end
+        end
+    end
+
+    if stunnedTarget then
         GuardAI.Stun(5.0)
         local inv = LootService.GetInventory(player)
         if inv then
@@ -471,7 +496,8 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
 end)
 
 Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
-    if player.Parent ~= Players or Remotes.CurrentPhase.Value ~= "LootPhase" then return end
+    local phase = Remotes.CurrentPhase.Value
+    if player.Parent ~= Players or (phase ~= "LootPhase" and phase ~= "ExtractionPhase") then return end
     if eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
 
     -- Validate the character before consuming a charge or starting cooldown.
@@ -512,7 +538,8 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
 end)
 
 Remotes.MakeNoise.OnServerEvent:Connect(function(player: Player)
-    if Remotes.CurrentPhase.Value ~= "LootPhase" or eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
+    local phase = Remotes.CurrentPhase.Value
+    if (phase ~= "LootPhase" and phase ~= "ExtractionPhase") or eliminatedPlayers[player] or CoopService.IsDowned(player) then return end
     if not canPerformAction(player, "MakeNoise", 0.75) then return end
 
     local char = player.Character
