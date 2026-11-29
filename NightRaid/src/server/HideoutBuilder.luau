@@ -153,7 +153,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     local _, armoryPrompt = addZone(model, "Armory", Locale.Get("StationArmory"), Vector3.new(x - 17, y + 2.2, z - 10), COLORS.warm, "Armory")
     local _, workshopPrompt = addZone(model, "Workshop", Locale.Get("StationWorkshop"), Vector3.new(x + 17, y + 2.2, z - 10), COLORS.blue, "Workshop")
     local _, commandPrompt = addZone(model, "Command", Locale.Get("StationCommand"), Vector3.new(x - 17, y + 2.2, z + 13), COLORS.green, "Command")
-    local _, wardrobePrompt = addZone(model, "Wardrobe", "Магазин масок и гардероб", Vector3.new(x + 17, y + 2.2, z + 13), Color3.fromRGB(185, 140, 220), "Wardrobe")
+    local _, wardrobePrompt = addZone(model, "Wardrobe", Locale.Get("StationWardrobe"), Vector3.new(x + 17, y + 2.2, z + 13), Color3.fromRGB(185, 140, 220), "Wardrobe")
 
     stationPrompts.Armory = armoryPrompt
     stationPrompts.Workshop = workshopPrompt

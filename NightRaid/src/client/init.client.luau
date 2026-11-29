@@ -262,6 +262,7 @@ local function StopGrapple(boost: boolean)
 end
 
 local function FireGrapple()
+    if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
     local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -352,15 +353,21 @@ end
 -- Сетевая репликация троса крюка для других игроков в коопе
 local otherPlayerGrapples: { [Player]: { Rope: Part, Beam: Beam } } = {}
 
-grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean)
-    if sourcePlayer == player then return end
-
-    local existing = otherPlayerGrapples[sourcePlayer]
+local function clearOtherPlayerGrapple(targetPlayer: Player)
+    local existing = otherPlayerGrapples[targetPlayer]
     if existing then
         if existing.Beam then existing.Beam:Destroy() end
         if existing.Rope then existing.Rope:Destroy() end
-        otherPlayerGrapples[sourcePlayer] = nil
+        otherPlayerGrapples[targetPlayer] = nil
     end
+end
+
+Players.PlayerRemoving:Connect(clearOtherPlayerGrapple)
+
+grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean)
+    if sourcePlayer == player then return end
+
+    clearOtherPlayerGrapple(sourcePlayer)
 
     if isActive then
         local sChar = sourcePlayer.Character
@@ -410,6 +417,9 @@ end)
 local smokeCooldown = false
 local function ThrowSmoke()
     if smokeCooldown then return end
+    local phase = currentPhaseValue.Value
+    if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
@@ -426,6 +436,9 @@ end
 -- ==========================================
 local isCrouched = false
 local function ToggleCrouch()
+    local phase = currentPhaseValue.Value
+    if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     isCrouched = not isCrouched
     local char = player.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -440,6 +453,9 @@ end
 -- ТАКТИЧЕСКИЙ РАДИО-ПИНГ (V)
 -- ==========================================
 local function TriggerRadioPing()
+    local phase = currentPhaseValue.Value
+    if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local cam = workspace.CurrentCamera
     local ray = cam:ViewportPointToRay(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
     local rayParams = RaycastParams.new()
@@ -450,7 +466,7 @@ local function TriggerRadioPing()
     radioPingEvent:FireServer(pingPos, "Danger")
 end
 
-radioPingEvent.OnClientEvent:Connect(function(senderPlayer: Player, pingPos: Vector3, pingType: string)
+radioPingEvent.OnClientEvent:Connect(function(senderPlayer: Player, pingPos: Vector3, _pingType: string)
     PlayLocalSFX("RadioChirp")
     local marker = Instance.new("Part")
     marker.Name = "RadioPingMarker"
@@ -469,7 +485,7 @@ radioPingEvent.OnClientEvent:Connect(function(senderPlayer: Player, pingPos: Vec
 
     local lbl = Instance.new("TextLabel")
     lbl.Size = UDim2.new(1, 0, 1, 0)
-    lbl.Text = string.format("📍 [%s]: ОПАСНОСТЬ!", senderPlayer.DisplayName)
+    lbl.Text = "📍 " .. Locale.Format("RadioPingDanger", senderPlayer.DisplayName)
     lbl.TextColor3 = Color3.fromRGB(255, 60, 60)
     lbl.Font = Enum.Font.GothamBlack
     lbl.TextSize = 12
@@ -566,19 +582,77 @@ ContextActionService:SetPosition("CrouchAction", UDim2.new(1, -155, 1, -235))
 
 ContextActionService:BindAction("RadioPingAction", handleRadioPingAction, false, Enum.KeyCode.V, Enum.KeyCode.ButtonR3)
 
+local function tryFireTaser()
+    local char = player.Character
+    if char and char:FindFirstChild("Taser") then
+        local cam = workspace.CurrentCamera
+        local ray = cam:ViewportPointToRay(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+        fireTaserEvent:FireServer(ray.Origin + ray.Direction * 35)
+        PlayLocalSFX("TaserZap")
+    end
+end
+
+local function handleTaserAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
+    if inputState == Enum.UserInputState.Begin then
+        local char = player.Character
+        if char and char:FindFirstChild("Taser") then
+            tryFireTaser()
+            return Enum.ContextActionResult.Sink
+        end
+    end
+    return Enum.ContextActionResult.Pass
+end
+
+local taserActionBound = false
+
+local function unbindTaserAction()
+    if taserActionBound then
+        taserActionBound = false
+        ContextActionService:UnbindAction("FireTaserAction")
+    end
+end
+
+local function bindTaserAction()
+    if taserActionBound then return end
+    taserActionBound = true
+    ContextActionService:BindAction("FireTaserAction", handleTaserAction, true, Enum.KeyCode.ButtonR2)
+    ContextActionService:SetTitle("FireTaserAction", "⚡")
+    ContextActionService:SetPosition("FireTaserAction", UDim2.new(1, -225, 1, -235))
+end
+
+local function watchCharacterForTaser(char: Model)
+    if char:FindFirstChild("Taser") then
+        bindTaserAction()
+    else
+        unbindTaserAction()
+    end
+
+    char.ChildAdded:Connect(function(child)
+        if child.Name == "Taser" then
+            bindTaserAction()
+        end
+    end)
+
+    char.ChildRemoved:Connect(function(child)
+        if child.Name == "Taser" and not char:FindFirstChild("Taser") then
+            unbindTaserAction()
+        end
+    end)
+end
+
+if player.Character then
+    watchCharacterForTaser(player.Character)
+end
+player.CharacterAdded:Connect(watchCharacterForTaser)
+player.CharacterRemoving:Connect(unbindTaserAction)
+
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed then return end
 
     if input.UserInputType == Enum.UserInputType.MouseButton3 then
         TriggerRadioPing()
-    elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then
-        local char = player.Character
-        if char and char:FindFirstChild("Taser") then
-            local cam = workspace.CurrentCamera
-            local ray = cam:ViewportPointToRay(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
-            fireTaserEvent:FireServer(ray.Origin + ray.Direction * 35)
-            PlayLocalSFX("TaserZap")
-        end
+    elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+        tryFireTaser()
     end
 end)
 
@@ -595,11 +669,153 @@ local function CreateMainUI()
     -- Карточка статуса
     local card = Instance.new("Frame")
     card.Parent = hud
-    card.Size = UDim2.new(0, 250, 0, 175)
+    card.Size = UDim2.new(0, 250, 0, 198)
     card.Position = UDim2.new(1, -265, 0, 20)
     card.BackgroundColor3 = Color3.fromRGB(20, 24, 30)
     card.BackgroundTransparency = 0.2
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+
+    local healthBarBg = Instance.new("Frame")
+    healthBarBg.Parent = card
+    healthBarBg.Size = UDim2.new(1, -20, 0, 14)
+    healthBarBg.Position = UDim2.new(0, 10, 0, 144)
+    healthBarBg.BackgroundColor3 = Color3.fromRGB(35, 40, 48)
+    healthBarBg.BorderSizePixel = 0
+    Instance.new("UICorner", healthBarBg).CornerRadius = UDim.new(0, 4)
+
+    local healthBarFill = Instance.new("Frame")
+    healthBarFill.Parent = healthBarBg
+    healthBarFill.Size = UDim2.new(1, 0, 1, 0)
+    healthBarFill.BackgroundColor3 = Color3.fromRGB(60, 210, 120)
+    healthBarFill.BorderSizePixel = 0
+    Instance.new("UICorner", healthBarFill).CornerRadius = UDim.new(0, 4)
+
+    local healthText = Instance.new("TextLabel")
+    healthText.Parent = healthBarBg
+    healthText.Size = UDim2.new(1, 0, 1, 0)
+    healthText.BackgroundTransparency = 1
+    healthText.Text = Locale.Format("HealthLabel", 100, 100)
+    healthText.TextColor3 = Color3.new(1, 1, 1)
+    healthText.Font = Enum.Font.GothamBold
+    healthText.TextSize = 10
+    healthText.ZIndex = 3
+
+    local function bindHealthBar(char: Model)
+        local hum = char:WaitForChild("Humanoid", 5) :: Humanoid?
+        if not hum then return end
+        local function updateHealth()
+            local maxHp = math.max(1, hum.MaxHealth)
+            local hp = math.clamp(hum.Health, 0, maxHp)
+            local ratio = hp / maxHp
+            healthBarFill.Size = UDim2.new(ratio, 0, 1, 0)
+            healthText.Text = Locale.Format("HealthLabel", math.ceil(hp), math.ceil(maxHp))
+            if ratio <= 0.3 then
+                healthBarFill.BackgroundColor3 = Color3.fromRGB(235, 65, 65)
+            elseif ratio <= 0.6 then
+                healthBarFill.BackgroundColor3 = Color3.fromRGB(240, 180, 50)
+            else
+                healthBarFill.BackgroundColor3 = Color3.fromRGB(60, 210, 120)
+            end
+        end
+        updateHealth()
+        hum.HealthChanged:Connect(updateHealth)
+    end
+
+    if player.Character then
+        task.spawn(bindHealthBar, player.Character)
+    end
+    player.CharacterAdded:Connect(bindHealthBar)
+
+    -- Баннер нокаута (Downed HUD + Bleedout countdown)
+    local downedBanner = Instance.new("Frame")
+    downedBanner.Name = "DownedBanner"
+    downedBanner.Parent = hud
+    downedBanner.Size = UDim2.new(0, 360, 0, 68)
+    downedBanner.AnchorPoint = Vector2.new(0.5, 0)
+    downedBanner.Position = UDim2.new(0.5, 0, 0, 120)
+    downedBanner.BackgroundColor3 = Color3.fromRGB(90, 20, 20)
+    downedBanner.BackgroundTransparency = 0.1
+    downedBanner.Visible = false
+    downedBanner.ZIndex = 65
+    Instance.new("UICorner", downedBanner).CornerRadius = UDim.new(0, 10)
+
+    local downedTitle = Instance.new("TextLabel")
+    downedTitle.Parent = downedBanner
+    downedTitle.Size = UDim2.new(1, -20, 0, 28)
+    downedTitle.Position = UDim2.new(0, 10, 0, 8)
+    downedTitle.BackgroundTransparency = 1
+    downedTitle.Text = Locale.Get("DownedBannerTitle")
+    downedTitle.TextColor3 = Color3.fromRGB(255, 220, 220)
+    downedTitle.Font = Enum.Font.GothamBlack
+    downedTitle.TextSize = 15
+    downedTitle.ZIndex = 66
+
+    local downedTimerLabel = Instance.new("TextLabel")
+    downedTimerLabel.Parent = downedBanner
+    downedTimerLabel.Size = UDim2.new(1, -20, 0, 22)
+    downedTimerLabel.Position = UDim2.new(0, 10, 0, 38)
+    downedTimerLabel.BackgroundTransparency = 1
+    downedTimerLabel.Text = Locale.Format("DownedBannerTimer", 30)
+    downedTimerLabel.TextColor3 = Color3.fromRGB(255, 190, 100)
+    downedTimerLabel.Font = Enum.Font.GothamBold
+    downedTimerLabel.TextSize = 13
+    downedTimerLabel.ZIndex = 66
+
+    local downedGeneration = 0
+
+    -- Лента уведомлений (Toast notifications)
+    local toastContainer = Instance.new("Frame")
+    toastContainer.Name = "ToastContainer"
+    toastContainer.Parent = hud
+    toastContainer.Size = UDim2.new(0, 340, 0, 180)
+    toastContainer.Position = UDim2.new(0, 20, 0, 20)
+    toastContainer.BackgroundTransparency = 1
+    toastContainer.ZIndex = 60
+
+    local toastLayout = Instance.new("UIListLayout")
+    toastLayout.Padding = UDim.new(0, 6)
+    toastLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+    toastLayout.Parent = toastContainer
+
+    local function ShowToast(msg: string)
+        if type(msg) ~= "string" or msg == "" then return end
+        local children = {}
+        for _, child in toastContainer:GetChildren() do
+            if child:IsA("Frame") then
+                table.insert(children, child)
+            end
+        end
+        if #children >= 4 then
+            children[1]:Destroy()
+        end
+
+        local toast = Instance.new("Frame")
+        toast.Size = UDim2.new(1, 0, 0, 34)
+        toast.BackgroundColor3 = Color3.fromRGB(20, 26, 34)
+        toast.BackgroundTransparency = 0.12
+        toast.ZIndex = 61
+        toast.Parent = toastContainer
+        Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 6)
+
+        local toastLabel = Instance.new("TextLabel")
+        toastLabel.Size = UDim2.new(1, -16, 1, 0)
+        toastLabel.Position = UDim2.new(0, 8, 0, 0)
+        toastLabel.BackgroundTransparency = 1
+        toastLabel.Text = msg
+        toastLabel.TextColor3 = Color3.fromRGB(235, 245, 255)
+        toastLabel.Font = Enum.Font.GothamBold
+        toastLabel.TextSize = 12
+        toastLabel.TextWrapped = true
+        toastLabel.TextXAlignment = Enum.TextXAlignment.Left
+        toastLabel.ZIndex = 62
+        toastLabel.Parent = toast
+
+        task.delay(4.0, function()
+            if toast.Parent then
+                toast:Destroy()
+            end
+        end)
+    end
 
     local alertLabel = Instance.new("TextLabel")
     alertLabel.Parent = card
@@ -627,10 +843,23 @@ local function CreateMainUI()
 
     playerDownedStateEvent.OnClientEvent:Connect(function(targetPlayer: Player, isDowned: boolean)
         if targetPlayer == player then
+            downedGeneration += 1
+            local myGen = downedGeneration
             if isDowned then
                 PlayLocalSFX("Alarm")
+                downedBanner.Visible = true
+                local bleedEnd = os.clock() + 30
+                task.spawn(function()
+                    while downedGeneration == myGen and downedBanner.Visible do
+                        local left = math.max(0, math.ceil(bleedEnd - os.clock()))
+                        downedTimerLabel.Text = Locale.Format("DownedBannerTimer", left)
+                        if left <= 0 then break end
+                        task.wait(0.5)
+                    end
+                end)
             else
                 PlayLocalSFX("Pickup")
+                downedBanner.Visible = false
             end
         end
     end)
@@ -1068,7 +1297,7 @@ local function CreateMainUI()
     local loadoutsButton = Instance.new("TextButton")
     loadoutsButton.Parent = card
     loadoutsButton.Size = UDim2.new(0, 108, 0, 24)
-    loadoutsButton.Position = UDim2.new(1, -118, 0, 144)
+    loadoutsButton.Position = UDim2.new(1, -118, 0, 166)
     loadoutsButton.Text = Locale.Get("LoadoutsButton")
     loadoutsButton.TextSize = 11
     loadoutsButton.Font = Enum.Font.GothamBold
@@ -1233,7 +1462,7 @@ local function CreateMainUI()
     wTitle.Parent = wardrobeModal
     wTitle.Size = UDim2.new(1, -50, 0, 45)
     wTitle.Position = UDim2.new(0, 20, 0, 8)
-    wTitle.Text = "🎭 ГАРДЕРОБ И МАГАЗИН МАСОК"
+    wTitle.Text = "🎭 " .. Locale.Get("WardrobeTitle")
     wTitle.TextColor3 = Color3.fromRGB(255, 140, 220)
     wTitle.Font = Enum.Font.GothamBlack
     wTitle.TextSize = 18
@@ -1282,11 +1511,15 @@ local function CreateMainUI()
             card.ZIndex = 82
             Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
 
+            local itemName = item.NameKey and Locale.Get(item.NameKey) or item.Name
+            local itemDesc = item.DescKey and Locale.Get(item.DescKey) or item.Description
+            local catTag = item.Category == "Mask" and Locale.Get("CosmeticMaskTag") or Locale.Get("CosmeticGrappleTag")
+
             local nameLbl = Instance.new("TextLabel")
             nameLbl.Parent = card
             nameLbl.Size = UDim2.new(1, -160, 0, 22)
             nameLbl.Position = UDim2.new(0, 12, 0, 8)
-            nameLbl.Text = string.format("%s [%s]", item.Name, item.Category == "Mask" and "Маска" or "Скин крюка")
+            nameLbl.Text = string.format("%s [%s]", itemName, catTag)
             nameLbl.TextColor3 = Color3.fromRGB(240, 240, 250)
             nameLbl.Font = Enum.Font.GothamBold
             nameLbl.TextSize = 14
@@ -1298,7 +1531,7 @@ local function CreateMainUI()
             descLbl.Parent = card
             descLbl.Size = UDim2.new(1, -160, 0, 26)
             descLbl.Position = UDim2.new(0, 12, 0, 32)
-            descLbl.Text = item.Description
+            descLbl.Text = itemDesc
             descLbl.TextColor3 = Color3.fromRGB(160, 170, 185)
             descLbl.Font = Enum.Font.Gotham
             descLbl.TextSize = 11
@@ -1321,21 +1554,21 @@ local function CreateMainUI()
                 or (item.Category == "Grapple" and playerCosmeticsData.EquippedGrapple == item.Id)
 
             if isEquipped then
-                actionBtn.Text = "★ НАДЕТО"
+                actionBtn.Text = "★ " .. Locale.Get("CosmeticEquipped")
                 actionBtn.BackgroundColor3 = Color3.fromRGB(50, 180, 90)
                 actionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
                 actionBtn.MouseButton1Click:Connect(function()
                     equipCosmeticEvent:FireServer(item.Id)
                 end)
             elseif isOwned then
-                actionBtn.Text = "НАДЕТЬ"
+                actionBtn.Text = Locale.Get("CosmeticEquip")
                 actionBtn.BackgroundColor3 = Color3.fromRGB(60, 130, 220)
                 actionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
                 actionBtn.MouseButton1Click:Connect(function()
                     equipCosmeticEvent:FireServer(item.Id)
                 end)
             else
-                actionBtn.Text = string.format("КУПИТЬ ($%d)", item.Cost)
+                actionBtn.Text = Locale.Format("BuyCost", item.Cost)
                 actionBtn.BackgroundColor3 = Color3.fromRGB(220, 150, 30)
                 actionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
                 actionBtn.MouseButton1Click:Connect(function()
@@ -1540,7 +1773,7 @@ local function CreateMainUI()
                 titleLabel.Size = UDim2.new(1, -130, 0, 24)
                 titleLabel.Position = UDim2.new(0, 12, 0, 8)
                 titleLabel.BackgroundTransparency = 1
-                titleLabel.Text = contract.Title
+                titleLabel.Text = contract.TitleKey and Locale.Get(contract.TitleKey) or contract.Title
                 titleLabel.TextColor3 = isDone and Color3.fromRGB(140, 230, 170) or Color3.fromRGB(240, 245, 250)
                 titleLabel.Font = Enum.Font.GothamBold
                 titleLabel.TextSize = 13
@@ -1685,7 +1918,8 @@ local function CreateMainUI()
                 nameLabel.Size = UDim2.new(0.62, 0, 1, 0)
                 nameLabel.Position = UDim2.new(0, 12, 0, 0)
                 nameLabel.BackgroundTransparency = 1
-                nameLabel.Text = entry.DisplayName .. "  —  " .. entry.Status
+                local localizedStatus = entry.StatusKey and Locale.Get(entry.StatusKey) or Locale.Resolve(entry.Status)
+                nameLabel.Text = entry.DisplayName .. "  —  " .. localizedStatus
                 nameLabel.TextColor3 = Color3.fromRGB(230, 235, 240)
                 nameLabel.Font = Enum.Font.GothamMedium
                 nameLabel.TextSize = 12
@@ -1764,7 +1998,11 @@ local function CreateMainUI()
             if invModal.Visible then RefreshInventoryList() end
         end
         if message then
-            PlayLocalSFX("Pickup")
+            local resolvedMessage = Locale.Resolve(message)
+            if resolvedMessage ~= "" then
+                PlayLocalSFX("Pickup")
+                ShowToast(resolvedMessage)
+            end
         end
     end)
 
@@ -1849,6 +2087,7 @@ local function CreateTimerUI()
         startRaidButton.Active = phase == "LobbyPhase"
         startRaidButton.Text = Locale.Get("StartRaidButton")
         if phase == "LobbyPhase" then
+            isCrouched = false
             phaseLabel.Text = Locale.Get("LobbyPhaseWaiting")
             phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
         end

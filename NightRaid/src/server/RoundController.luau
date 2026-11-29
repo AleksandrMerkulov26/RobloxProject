@@ -7,7 +7,6 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local NightEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NightEvents"))
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
-local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 
 local Remotes = require(script.Parent:WaitForChild("Remotes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -111,7 +110,7 @@ local function BuildRaidMap(mapConfig: MapConfig)
             CoopService.AddAlert(10)
             local inv = LootService.GetInventory(player)
             if inv then
-                Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("VaultUnlockedWithKeycard"))
+                Remotes.InventoryUpdated:FireClient(player, inv, { Key = "VaultUnlockedWithKeycard" })
             end
         else
             GuardAI.RegisterNoise(doorPosition, 120)
@@ -119,7 +118,7 @@ local function BuildRaidMap(mapConfig: MapConfig)
             SetFacilityLampsEmergency()
             local inv = LootService.GetInventory(player)
             if inv then
-                Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("AlarmSafe"))
+                Remotes.InventoryUpdated:FireClient(player, inv, { Key = "AlarmSafe" })
             end
             task.delay(30, function()
                 local curPhase = Remotes.CurrentPhase.Value
@@ -128,7 +127,7 @@ local function BuildRaidMap(mapConfig: MapConfig)
                     for _, p in Players:GetPlayers() do
                         local pInv = LootService.GetInventory(p)
                         if pInv then
-                            Remotes.InventoryUpdated:FireClient(p, pInv, "🚨 ТРЕВОГА ХРАНИЛИЩА: ВЫЗВАНА ГРУППА ПЕРЕХВАТА!")
+                            Remotes.InventoryUpdated:FireClient(p, pInv, { Key = "VaultReinforcementsNotice" })
                         end
                     end
                 end
@@ -262,7 +261,10 @@ function RoundController.StartGameLoop()
                     if player.Character then
                         player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
                     end
-                    Remotes.InventoryUpdated:FireClient(player, {}, Locale.Format("MapAnnounce", Locale.Get(selectedMap.NameKey)))
+                    Remotes.InventoryUpdated:FireClient(player, {}, {
+                        Key = "MapAnnounce",
+                        Args = { { Key = selectedMap.NameKey } },
+                    })
                 else
                     raidParticipants[player] = nil
                 end
@@ -292,7 +294,7 @@ function RoundController.StartGameLoop()
                     CoopService.AddAlert(15)
                     local inv = LootService.GetInventory(player)
                     if inv then
-                        Remotes.InventoryUpdated:FireClient(player, inv, Locale.Get("AlarmLaser"))
+                        Remotes.InventoryUpdated:FireClient(player, inv, { Key = "AlarmLaser" })
                     end
                 end, applyPlayerDamageFn)
             end
@@ -433,8 +435,12 @@ function RoundController.StartGameLoop()
                                     if itm.Id and (itm.Id == "Crown" or itm.Id == "GoldBar" or itm.Id == "DiamondNecklace" or itm.Id == "PrototypeLaser") then
                                         local unlockedNew = DataService.UnlockTrophy(player, itm.Id)
                                         if unlockedNew then
+                                            local trophyArg = if itm.NameKey then { Key = itm.NameKey } else itm.Name
                                             Remotes.TrophiesUpdated:FireClient(player, DataService.GetTrophies(player))
-                                            Remotes.InventoryUpdated:FireClient(player, inv, string.format("★ НОВЫЙ ТРОФЕЙ В УБЕЖИЩЕ: %s!", itm.Name))
+                                            Remotes.InventoryUpdated:FireClient(player, inv, {
+                                                Key = "NewTrophyUnlocked",
+                                                Args = { trophyArg },
+                                            })
                                         end
                                     end
                                 end
@@ -462,8 +468,12 @@ function RoundController.StartGameLoop()
                                         if conditionMet then
                                             local completed, reward = DataService.CheckAndCompleteContract(player, contract.Id, contract.TargetAmount)
                                             if completed then
+                                                local titleArg = if contract.TitleKey then { Key = contract.TitleKey } else contract.Title
                                                 Remotes.ContractsUpdated:FireClient(player, DataService.GetContracts(player))
-                                                Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format("ContractCompletedNotice", contract.Title, reward))
+                                                Remotes.InventoryUpdated:FireClient(player, inv, {
+                                                    Key = "ContractCompletedNotice",
+                                                    Args = { titleArg, reward },
+                                                })
                                             end
                                         end
                                     end
@@ -485,7 +495,7 @@ function RoundController.StartGameLoop()
                                         Remotes.InventoryUpdated:FireClient(
                                             player,
                                             inv,
-                                            "Награда начислена. Сохранение задерживается — повторяем попытку."
+                                            { Key = "ExtractionSaveDelayed" }
                                         )
 
                                         task.spawn(function()
@@ -508,14 +518,16 @@ function RoundController.StartGameLoop()
 
                                 local bonusPercent = LootLogic.GetStreakBonusPercent(prevStreak)
                                 if bonusPercent > 0 then
-                                    Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format(
-                                        "StreakBonusNotification", prevStreak, bonusPercent
-                                    ))
+                                    Remotes.InventoryUpdated:FireClient(player, inv, {
+                                        Key = "StreakBonusNotification",
+                                        Args = { prevStreak, bonusPercent },
+                                    })
                                 end
                                 if coopBonusPercent > 0 then
-                                    Remotes.InventoryUpdated:FireClient(player, inv, Locale.Format(
-                                        "TeamBonusNotice", coopBonusPercent
-                                    ))
+                                    Remotes.InventoryUpdated:FireClient(player, inv, {
+                                        Key = "TeamBonusNotice",
+                                        Args = { coopBonusPercent },
+                                    })
                                 end
 
                                 Remotes.ShowRaidSummary:FireClient(player, true, payout, #inv.Items, (cash and cash.Value) or 0)

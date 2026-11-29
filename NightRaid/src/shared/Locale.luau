@@ -1,5 +1,6 @@
 --!strict
 local LocalizationService = game:GetService("LocalizationService")
+local RunService = game:GetService("RunService")
 
 local Locale = {}
 
@@ -7,15 +8,17 @@ export type Language = "en" | "ru"
 
 local currentLanguage: Language = "en"
 
--- Automatically detect language on client or fallback to English
-pcall(function()
-    local localeId = LocalizationService.RobloxLocaleId:lower()
-    if localeId:sub(1, 2) == "ru" then
-        currentLanguage = "ru"
-    else
-        currentLanguage = "en"
-    end
-end)
+-- Automatically detect language on client only; server remains language-neutral.
+if RunService:IsClient() then
+    pcall(function()
+        local localeId = LocalizationService.RobloxLocaleId:lower()
+        if localeId:sub(1, 2) == "ru" then
+            currentLanguage = "ru"
+        else
+            currentLanguage = "en"
+        end
+    end)
+end
 
 function Locale.SetLanguage(lang: Language)
     if lang == "ru" or lang == "en" then
@@ -101,7 +104,7 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["Contract_EscapeStreak_Title"] = { en = "Achieve a 2-raid escape streak", ru = "Достигните серии из 2 успешных рейдов" },
     ["Contract_ExtractFragile_Title"] = { en = "Extract with a fragile item intact", ru = "Вынесите хрупкий предмет целым" },
     ["ContractsModalTitle"] = { en = "DAILY UNDERGROUND CONTRACTS", ru = "ЕЖЕДНЕВНЫЕ КОНТРАКТЫ НАЛЁТЧИКА" },
-    ["ContractsButton"] = { en = "Contracts [C]", ru = "Контракты [C]" },
+    ["ContractsButton"] = { en = "Contracts", ru = "Контракты" },
     ["ContractReward"] = { en = "Reward: +$%d", ru = "Награда: +$%d" },
     ["ContractCompleted"] = { en = "COMPLETED", ru = "ВЫПОЛНЕНО" },
     ["ContractCompletedNotice"] = { en = "Contract Complete: %s! +$%d cash", ru = "Контракт выполнен: %s! +$%d на баланс" },
@@ -120,7 +123,7 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["Loadout_Mule_Name"] = { en = "Heavy Mule", ru = "Тяжеловес" },
     ["Loadout_Mule_Desc"] = { en = "Huge backpack for heavy valuables and platinum bars.", ru = "Огромный рюкзак под ценности и драгоценные слитки." },
     ["Loadout_Support_Name"] = { en = "Support Specialist", ru = "Специалист поддержки" },
-    ["Loadout_Support_Desc"] = { en = "High-grade tactical smoke, faster revives and squad aid.", ru = "Улучшенный дым, быстрый подъем напарников и помощь отряду." },
+    ["Loadout_Support_Desc"] = { en = "High-grade tactical smoke, 75 HP squad revives and squad aid.", ru = "Улучшенный дым, усиленное поднятие (75 HP) и помощь отряду." },
 
     -- Co-op & Revive
     ["RevivePrompt"] = { en = "Revive Teammate", ru = "Помочь напарнику" },
@@ -181,6 +184,7 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["TaserPickedUp"] = { en = "Taser picked up [LMB to shoot]", ru = "Подобран шокер [ЛКМ чтобы выстрелить]" },
     ["TaserStunSuccess"] = { en = "Guard stunned with taser for 5s!", ru = "Охранник оглушен электрошоком на 5 секунд!" },
     ["BackpackFull"] = { en = "Backpack full!", ru = "Рюкзак переполнен!" },
+    ["LootPickedUpNotice"] = { en = "+%s ($%d)", ru = "+%s ($%d)" },
     ["ItemDropped"] = { en = "Dropped: %s", ru = "Выброшено: %s" },
     ["ItemBrokenFall"] = { en = "ITEM BROKE FROM FALL: %s!", ru = "ВАШ ПРЕДМЕТ РАЗБИЛСЯ: %s!" },
     ["RaidEliminatedLootLost"] = { en = "Eliminated from raid! Lost loot worth $%d.", ru = "Вы выбыли из рейда! Потеряна добыча на сумму $%d." },
@@ -201,6 +205,38 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["TaserPickupName"] = { en = "Security Taser", ru = "Тайзер охраны" },
     ["HackVaultPrompt"] = { en = "Crack Vault", ru = "Взломать" },
     ["VaultDoorName"] = { en = "Safe Door", ru = "Сейфовая дверь" },
+    ["StationWardrobe"] = { en = "WARDROBE & MASKS", ru = "ГАРДЕРОБ И МАСКИ" },
+
+    -- HUD Health, Downed & Notifications
+    ["HealthLabel"] = { en = "HP: %d / %d", ru = "Здоровье: %d / %d" },
+    ["DownedBannerTitle"] = { en = "DOWNED — AWAITING REVIVE", ru = "ВЫ РАНЕНЫ — ОЖИДАНИЕ ПОМОЩИ" },
+    ["DownedBannerTimer"] = { en = "Bleedout in: %d s", ru = "До выбывания: %d сек" },
+    ["RadioPingDanger"] = { en = "[%s]: DANGER!", ru = "[%s]: ОПАСНОСТЬ!" },
+    ["OutOfSmokeCharges"] = { en = "No smoke grenades remaining!", ru = "Дымовые шашки закончились!" },
+    ["SavePurchaseFailed"] = { en = "Could not save purchase. Funds refunded.", ru = "Не удалось сохранить покупку. Средства возвращены." },
+    ["SaveCosmeticFailed"] = { en = "Could not save cosmetic change. Reverted.", ru = "Не удалось сохранить изменение косметики. Изменения отменены." },
+    ["VaultReinforcementsNotice"] = { en = "VAULT ALARM: INTERCEPTOR UNIT DEPLOYED!", ru = "ТРЕВОГА ХРАНИЛИЩА: ВЫЗВАНА ГРУППА ПЕРЕХВАТА!" },
+    ["NewTrophyUnlocked"] = { en = "NEW HIDEOUT TROPHY: %s!", ru = "НОВЫЙ ТРОФЕЙ В УБЕЖИЩЕ: %s!" },
+    ["ExtractionSaveDelayed"] = { en = "Reward granted. Save delayed — retrying.", ru = "Награда начислена. Сохранение задерживается — повторяем попытку." },
+
+    -- Wardrobe & Cosmetics
+    ["WardrobeTitle"] = { en = "WARDROBE & MASK SHOP", ru = "ГАРДЕРОБ И МАГАЗИН МАСОК" },
+    ["CosmeticMaskTag"] = { en = "Mask", ru = "Маска" },
+    ["CosmeticGrappleTag"] = { en = "Grapple Skin", ru = "Скин крюка" },
+    ["CosmeticEquipped"] = { en = "EQUIPPED", ru = "НАДЕТО" },
+    ["CosmeticEquip"] = { en = "EQUIP", ru = "НАДЕТЬ" },
+    ["Cosmetic_Balaclava_Name"] = { en = "Tactical Balaclava", ru = "Тактическая балаклава" },
+    ["Cosmetic_Balaclava_Desc"] = { en = "Classic black operative hood. Conceals identity.", ru = "Классический черный подшлемник оперативника. Скрывает личность." },
+    ["Cosmetic_OniCyber_Name"] = { en = "Cyber Oni Mask", ru = "Кибер-маска Они" },
+    ["Cosmetic_OniCyber_Desc"] = { en = "Intimidating demon mask with glowing red fangs.", ru = "Устрашающая японская маска демона со светящимися красными клыками." },
+    ["Cosmetic_NightVision_Name"] = { en = "Tactical NVG", ru = "Тактический ПНВ" },
+    ["Cosmetic_NightVision_Desc"] = { en = "Quad-lens night vision goggles with emerald glow.", ru = "Четырехокулярный тактический прибор ночного видения с изумрудной подсветкой." },
+    ["Cosmetic_GoldHeist_Name"] = { en = "Syndicate Gold Mask", ru = "Золотая маска Синдиката" },
+    ["Cosmetic_GoldHeist_Desc"] = { en = "Pure solid gold. Mark of an elite master thief.", ru = "Чистое золото высшей пробы. Знак элитного грабителя высшей лиги." },
+    ["Cosmetic_NeonGrapple_Name"] = { en = "Cyber Laser Cable", ru = "Кибер-лазерный трос" },
+    ["Cosmetic_NeonGrapple_Desc"] = { en = "Glowing cyan grapple cable with neon trail.", ru = "Светящийся бирюзовый кабель захвата с неоновым шлейфом." },
+    ["Cosmetic_GoldChain_Name"] = { en = "Golden Grapple Chain", ru = "Золотая цепь захвата" },
+    ["Cosmetic_GoldChain_Desc"] = { en = "Heavy gold-plated chain for stylish grapples.", ru = "Тяжелая позолоченная цепь для самых стильных зацепов." },
 }
 
 function Locale.Get(key: string, lang: Language?): string
@@ -219,6 +255,48 @@ function Locale.Format(key: string, ...): string
         return string.format(template, table.unpack(args))
     end)
     return success and result or template
+end
+
+function Locale.FormatForLanguage(key: string, lang: Language?, ...): string
+    local template = Locale.Get(key, lang)
+    local args = { ... }
+    local success, result = pcall(function()
+        return string.format(template, table.unpack(args))
+    end)
+    return success and result or template
+end
+
+function Locale.Resolve(payload: any, lang: Language?): string
+    if type(payload) == "string" then
+        if Translations[payload] then
+            return Locale.Get(payload, lang)
+        end
+        return payload
+    end
+
+    if type(payload) == "table" and type(payload.Key) == "string" then
+        local resolvedArgs: { any } = {}
+        if type(payload.Args) == "table" then
+            for index, arg in ipairs(payload.Args) do
+                if type(arg) == "table" and type(arg.Key) == "string" then
+                    resolvedArgs[index] = Locale.Resolve(arg, lang)
+                else
+                    resolvedArgs[index] = arg
+                end
+            end
+        end
+
+        if #resolvedArgs > 0 then
+            return Locale.FormatForLanguage(payload.Key, lang, table.unpack(resolvedArgs))
+        end
+        return Locale.Get(payload.Key, lang)
+    end
+
+    return ""
+end
+
+function Locale.GetTranslations(): { [string]: { en: string, ru: string } }
+    return Translations
 end
 
 return Locale

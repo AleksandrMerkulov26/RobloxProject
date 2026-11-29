@@ -77,7 +77,11 @@ end
 if not game then
     game = {
         GetService = function(_, serviceName)
-            if serviceName == "ReplicatedStorage" then
+            if serviceName == "LocalizationService" then
+                return { RobloxLocaleId = "en-us" }
+            elseif serviceName == "RunService" then
+                return { IsClient = function() return false end }
+            elseif serviceName == "ReplicatedStorage" then
                 return {
                     WaitForChild = function(_, childName)
                         if childName == "Shared" then
@@ -125,6 +129,7 @@ local CosmeticsConfig = require("../src/shared/CosmeticsConfig")
 local ContractService = require("../src/shared/ContractService")
 local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 local CoopLogic = require("../src/shared/CoopLogic")
+local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
 local failures = {}
@@ -326,6 +331,7 @@ expect("cosmetics catalog contains items", #CosmeticsConfig.Items >= 4, true)
 expect("balaclava mask exists", CosmeticsConfig.GetItem("Balaclava") ~= nil, true)
 expect("oni cyber mask exists", CosmeticsConfig.GetItem("OniCyber") ~= nil, true)
 expect("neon grapple skin exists", CosmeticsConfig.GetItem("NeonGrapple") ~= nil, true)
+expect("cosmetic items include NameKey and DescKey", CosmeticsConfig.Items[1].NameKey ~= nil and CosmeticsConfig.Items[1].DescKey ~= nil, true)
 
 -- Daily contracts checks
 local dayNum = ContractService.GetDayNumber()
@@ -411,6 +417,54 @@ expect("cancelled or consumed hold cannot re-trigger", CoopLogic.CanCompleteHold
 expect("rescuer B still completes independently at 3.0s", CoopLogic.CanCompleteHold(holdMap, "RescuerB", 13.5), true)
 expect("support role restores 75 HP on revive", CoopLogic.GetReviveHealth("Support"), 75)
 expect("default role restores 45 HP on revive", CoopLogic.GetReviveHealth("Default"), 45)
+
+-- Per-player Locale dictionary, formatting, nested payload resolution, and fallback.
+local allTranslations = RealLocale.GetTranslations()
+local allKeysHaveBoth = true
+for key, entry in pairs(allTranslations) do
+    if type(entry.en) ~= "string" or entry.en == "" or type(entry.ru) ~= "string" or entry.ru == "" then
+        allKeysHaveBoth = false
+        print("[LOCALE MISSING]", key)
+        break
+    end
+end
+expect("every Locale key has non-empty EN and RU translations", allKeysHaveBoth, true)
+
+local requiredNoticeKeys = {
+    "DownedNotice", "RevivedNotice", "RevivedTeammateNotice", "SaveCosmeticFailed",
+    "SavePurchaseFailed", "PurchasedUpgradeNotice", "RoundResetNotice", "BackpackFull",
+    "LootPickedUpNotice", "ItemBrokenFall", "RaidEliminatedLootLost", "RaidEliminated",
+    "ItemDropped", "TaserStunSuccess", "OutOfSmokeCharges", "VaultUnlockedWithKeycard",
+    "AlarmSafe", "VaultReinforcementsNotice", "MapAnnounce", "AlarmLaser",
+    "NewTrophyUnlocked", "ContractCompletedNotice", "ExtractionSaveDelayed",
+    "StreakBonusNotification", "TeamBonusNotice",
+    "StatusWaiting", "StatusInRaid", "StatusEscaped", "StatusEliminated",
+}
+local allNoticeKeysExist = true
+for _, noticeKey in ipairs(requiredNoticeKeys) do
+    if not allTranslations[noticeKey] then
+        allNoticeKeysExist = false
+        print("[NOTICE KEY MISSING]", noticeKey)
+        break
+    end
+end
+expect("all server notification keys exist in Locale", allNoticeKeysExist, true)
+
+local mapPayload = { Key = "MapAnnounce", Args = { { Key = "Map_Warehouse_Name" } } }
+expect("per-player EN resolves nested map notice", RealLocale.Resolve(mapPayload, "en"), "RAID LOCATION: Industrial Warehouse")
+expect("per-player RU resolves nested map notice", RealLocale.Resolve(mapPayload, "ru"), "ЛОКАЦИЯ РЕЙДА: Промышленный склад")
+
+local lootPayload = { Key = "LootPickedUpNotice", Args = { { Key = "Loot_Watch" }, 150 } }
+expect("per-player EN resolves loot pickup notice", RealLocale.Resolve(lootPayload, "en"), "+Gold Watch ($150)")
+expect("per-player RU resolves loot pickup notice", RealLocale.Resolve(lootPayload, "ru"), "+Золотые часы ($150)")
+
+local revivePayload = { Key = "RevivedTeammateNotice", Args = { "Alex" } }
+expect("per-player EN resolves player-name arg", RealLocale.Resolve(revivePayload, "en"), "You revived Alex!")
+expect("per-player RU resolves player-name arg", RealLocale.Resolve(revivePayload, "ru"), "Вы помогли подняться: Alex!")
+
+expect("missing key does not crash Locale.Get", RealLocale.Get("UnknownKey_Test", "ru"), "UnknownKey_Test")
+expect("missing key does not crash Locale.Resolve", RealLocale.Resolve({ Key = "UnknownKey_Test", Args = { 1 } }, "en"), "UnknownKey_Test")
+expect("nil payload resolves safely to empty string", RealLocale.Resolve(nil, "en"), "")
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then

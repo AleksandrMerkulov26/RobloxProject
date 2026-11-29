@@ -139,7 +139,7 @@ function CoopService.DownPlayer(player: Player)
     downedPlayers[player] = data
 
     Remotes.PlayerDownedState:FireAllClients(player, true)
-    Remotes.InventoryUpdated:FireClient(player, {}, Locale.Get("DownedNotice"))
+    Remotes.InventoryUpdated:FireClient(player, {}, { Key = "DownedNotice" })
 
     local holdStartedAt: { [Player]: number } = {}
 
@@ -207,8 +207,8 @@ function CoopService.RevivePlayer(downedPlayer: Player, rescuer: Player): boolea
     local rescuerRole = getPlayerRoleFn and getPlayerRoleFn(rescuer) or "Default"
     downedHumanoid.Health = CoopLogic.GetReviveHealth(rescuerRole)
 
-    Remotes.InventoryUpdated:FireClient(downedPlayer, {}, Locale.Get("RevivedNotice"))
-    Remotes.InventoryUpdated:FireClient(rescuer, {}, Locale.Format("RevivedTeammateNotice", downedPlayer.DisplayName))
+    Remotes.InventoryUpdated:FireClient(downedPlayer, {}, { Key = "RevivedNotice" })
+    Remotes.InventoryUpdated:FireClient(rescuer, {}, { Key = "RevivedTeammateNotice", Args = { downedPlayer.DisplayName } })
     return true
 end
 
