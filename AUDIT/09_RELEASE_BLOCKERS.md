@@ -1,3 +1,6 @@
+> [!WARNING]
+> **HISTORICAL / SUPERSEDED SNAPSHOT (Post-PR #52, pre-PR #53/#54):** Этот документ отражает состояние на `827abf2b` и заменён авторитетной дорожной картой [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md) (baseline `59aa0f2`). Сохранён для истории; актуальные задачи — `NR-001`–`NR-023` в Roadmap v2.
+
 # 09 — Prioritized Release Blockers (Post-PR #52 Audit)
 
 > [!NOTE]

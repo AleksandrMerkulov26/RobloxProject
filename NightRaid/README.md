@@ -18,7 +18,7 @@
 ## 🎯 Статус проекта и дорожная карта
 
 > [!NOTE]
-> Актуальной и единственной авторитетной дорожной картой проекта является [`../ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](../ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md).  
+> Актуальной и единственной авторитетной дорожной картой проекта является [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md).  
 > Текущий baseline `main`: `59aa0f29980e7d44d957e7bde4c8db14da3a4205` (CI run [`46499513549`](https://github.com/AleksandrMerkulov26/RobloxProject/actions/runs/46499513549): **281/281** Lune-тестов, Selene, Rojo production & test builds).  
 > Серверные и shared-модули реализованы, однако **runtime-проверка в Roblox Studio (`NR-006`) и staging-проверка DataStore (`NR-007`) ещё не завершены (`NOT TESTED`)**.
 
@@ -143,7 +143,7 @@ lune run tests/RaidProgression.spec.luau
 
 ---
 
-## 📊 Историческая матрица раннего плана (`NightRaid_Improvement_Plan.txt`, заменена на `ANTIGRAVITY_RELEASE_Roadmap v2.0.md`)
+## 📊 Историческая матрица раннего плана (`NightRaid_Improvement_Plan.txt`, заменена на `ANTIGRAVITY_RELEASE_ROADMAP_V2.md`)
 
 | Рекомендация аудита | Решение в NightRaid | Статус |
 |---------------------|---------------------|--------|

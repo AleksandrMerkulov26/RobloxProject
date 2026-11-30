@@ -1,10 +1,12 @@
 # Release Candidate Checklist — NightRaid
 
 > [!IMPORTANT]
-> Статус `PASS` выставляется **только** после фактического выполнения проверки и осмотра результата.
-> - **GitHub Actions CI (`Validate NightRaid`, run `46300470561` на `main` @ `827abf2b`):** `Selene`, production Rojo build, test Rojo build и `lune run tests/RaidProgression.spec.luau` завершились со статусом `success`.
-> - **Локальная сборка (`Rojo 7.7.1`):** production-сборка `NightRaid/default.project.json` выполнена локально и проверена по XML-дереву (тестовые скрипты и отладочные объекты отсутствуют).
-> - **Runtime-тесты в Roblox Studio (`TEST-00`):** ещё **не выполнялись** пользователем (`NOT TESTED`).
+> **Авторитетная дорожная карта:** [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md) (задачи `NR-001`–`NR-023`, в том числе `NR-006` Studio runtime acceptance и `NR-007` DataStore staging).
+>
+> **Разделение CI-свидетельств:**
+> - **Актуальный подтверждённый CI (`main` @ `59aa0f2`, после PR #53/#54):** run [`46499513549`](https://github.com/AleksandrMerkulov26/RobloxProject/actions/runs/46499513549) — `success` (`Selene`, production Rojo build, test Rojo build, **281/281** проверок Lune).
+> - **Исторический CI в таблице ниже (`827abf2b`, до PR #53/#54):** run `46300470561` (`success`) + локальная сборка `Rojo 7.7.1`.
+> - **Runtime-тесты в Roblox Studio (`TEST-00` / `RT-01`–`RT-23`):** ещё **не выполнялись** (`NOT TESTED`). Статус `PASS` выставляется только после фактического прогона в Studio.
 
 ---
 

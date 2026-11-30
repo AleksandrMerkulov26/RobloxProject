@@ -2,7 +2,7 @@
 
 Основная игра проекта находится в каталоге [NightRaid](NightRaid/). Корневой Rojo-проект — вспомогательная стартовая заготовка; для разработки и сборки используйте конфигурации внутри `NightRaid`.
 
-- **Авторитетная дорожная карта:** [`ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md)
+- **Авторитетная дорожная карта:** [`ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](ANTIGRAVITY_RELEASE_ROADMAP_V2.md)
 - **Актуальный baseline (`main`):** `59aa0f29980e7d44d957e7bde4c8db14da3a4205`
 - **Последний подтверждённый CI (`Validate NightRaid`):** run [`46499513549`](https://github.com/AleksandrMerkulov26/RobloxProject/actions/runs/46499513549) — **Success** (Selene, production Rojo build, test Rojo build, **281** Lune-тест: `281 passed, 0 failed`).
 

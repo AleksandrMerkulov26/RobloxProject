@@ -7,7 +7,7 @@
 **Latest verified CI run:** `46499513549`  
 **CI status:** Success  
 **Automated gameplay checks:** 281 passed, 0 failed  
-**Document status:** Authoritative project roadmap (NR-001 PR pending owner approval)
+**Document status:** Authoritative project roadmap (NR-001 branch prepared — awaiting review and PR creation)
 
 ---
 
@@ -61,7 +61,7 @@ The game is NOT intended to be a conventional shooter.
 - Lune tests do not validate Roblox physics, ProximityPrompt integration or real multiplayer behavior.
 - Production DataStore behavior under representative load has not been fully validated.
 - The client entry point is approximately 2,865 lines. This is a maintainability concern, not automatically a release blocker.
-- The root README still reports 37 tests instead of the current 281.
+- The root README historically reported 37 tests; NR-001 updates it to 281 checks based on verified CI run `46499513549`.
 - Several audit and roadmap documents contain old findings and outdated readiness claims.
 - The visual environment is predominantly assembled from primitive Parts. A complete 3D asset pipeline has not been established.
 
@@ -104,7 +104,7 @@ The project must not accumulate unrelated refactoring while critical gameplay an
 
 ### NR-001 — Consolidate project documentation
 
-Status: IN REVIEW (`docs/consolidated-roadmap-v2` — awaiting owner approval)
+Status: BRANCH PREPARED — AWAITING REVIEW AND PR CREATION (`docs/consolidated-roadmap-v2`)
 
 Actions:
 

@@ -1,5 +1,5 @@
 > [!NOTE]
-> **HISTORICAL / SUPERSEDED:** Этот ранний аудит (20.11.2026, коммит `652b58e`) устарел и заменён актуальной дорожной картой [`../ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](../ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md) и документами в [`../AUDIT/`](../AUDIT/). Сохранён для истории.
+> **HISTORICAL / SUPERSEDED:** Этот ранний аудит (20.11.2026, коммит `652b58e`) устарел и заменён актуальной дорожной картой [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md) и документами в [`../AUDIT/`](../AUDIT/). Сохранён для истории.
 
 # NIGHTRAID — ТЕХНИЧЕСКИЙ И ИГРОВОЙ АУДИТ (ЭТАП 0)
 

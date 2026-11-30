@@ -1,6 +1,6 @@
 # NightRaid Architecture & Development Guidelines
 
-> **Canonical Roadmap:** See [`../ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](../ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md) for current release priorities, workflow rules, and security gates.
+> **Canonical Roadmap:** See [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md) for current release priorities, workflow rules, and security gates.
 
 ## Project Structure
 NightRaid is a stealth heist-and-extraction game for Roblox managed via Rojo.

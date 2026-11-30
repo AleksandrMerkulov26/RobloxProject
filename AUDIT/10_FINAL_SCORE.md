@@ -1,3 +1,6 @@
+> [!WARNING]
+> **HISTORICAL / SUPERSEDED SCORE (Post-PR #52, pre-PR #53/#54):** Оценка `6.83 / 10` относится к историческому срезу `827abf2` и **не должна использоваться как актуальная оценка проекта**. Авторитетная дорожная карта и критерии готовности находятся в [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md) (baseline `59aa0f2`, CI `46499513549`).
+
 # 10 — Final Quality Score & Release Decision (Post-PR #52 Audit)
 
 > [!NOTE]
