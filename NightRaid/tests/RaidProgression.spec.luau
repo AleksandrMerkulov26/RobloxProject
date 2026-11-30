@@ -768,17 +768,46 @@ local survivingWithBystander = CoopLogic.CountSurvivingParticipants(
 expect("two raid participants plus lobby bystander count as 2 surviving", survivingWithBystander, 2)
 expect("two raid participants plus bystander yield 15% not 30%", CoopLogic.CalculateCoopBonusPercent(survivingWithBystander), 15)
 
--- Sequential extraction: P1 already escaped (not eliminated, still connected) remains counted for P2.
-local p1EscapedState = { P1 = { Escaped = true }, P2 = { Escaped = false } }
-local survivingForP2 = CoopLogic.CountSurvivingParticipants(
-    roster2PlusBystander,
-    function(p) return connectedAll[p] == true end,
-    function(p) return eliminatedNone[p] == true end
-)
-expect("escaped P1 remains surviving participant for P2", p1EscapedState.P1.Escaped and survivingForP2 == 2, true)
-local p2AfterP1Reward = CoopLogic.CalculateExtractionReward(300, LootLogic.GetStreakBonusPercent(1), survivingForP2)
-expect("P2 receives 15% coop bonus after P1 extracted", p2AfterP1Reward.CoopBonusPercent, 15)
-expect("P2 payout applies 15% on 330 streak payout -> 379", p2AfterP1Reward.FinalPayout, 379)
+-- Sequential extraction state simulation: P1 extracts first (Escaped = true, still connected,
+-- not eliminated) while a lobby bystander is connected; P2 extracts later and still gets 15%.
+local simRoster = { P1 = true, P2 = true }
+local simStates = {
+    P1 = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 400, Streak = 0 },
+    P2 = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 300, Streak = 1 },
+    Bystander = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 999, Streak = 0 },
+}
+local function simIsConnected(id)
+    return simStates[id] ~= nil and simStates[id].Connected == true
+end
+local function simIsEliminated(id)
+    return simStates[id] == nil or simStates[id].Eliminated == true
+end
+local function simExtract(id)
+    local st = simStates[id]
+    if not st or not RaidProgression.CanParticipateInExtraction("ExtractionPhase", st.Eliminated, st.Downed, st.Escaped) then
+        return nil
+    end
+    st.Escaped = true
+    local surviving = CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated)
+    return CoopLogic.CalculateExtractionReward(st.Loot, LootLogic.GetStreakBonusPercent(st.Streak), surviving)
+end
+
+local simP1Reward = simExtract("P1")
+expect("P1 extracts first with 15% coop bonus", simP1Reward and simP1Reward.CoopBonusPercent, 15)
+expect("P1 payout is 460", simP1Reward and simP1Reward.FinalPayout, 460)
+expect("P1 cannot extract twice", simExtract("P1"), nil)
+expect("P1 remains connected and non-eliminated after escaping", simStates.P1.Connected and not simStates.P1.Eliminated, true)
+
+local simP2Reward = simExtract("P2")
+expect("P2 extracts later and still counts escaped P1 (15%, not 30% with bystander)", simP2Reward and simP2Reward.CoopBonusPercent, 15)
+expect("P2 payout applies 15% on 330 streak payout -> 379", simP2Reward and simP2Reward.FinalPayout, 379)
+
+-- If P1 disconnects or is eliminated before P2 extracts, P1 is no longer counted.
+simStates.P1.Connected = false
+expect("disconnected P1 is excluded from surviving count", CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated), 1)
+simStates.P1.Connected = true
+simStates.P1.Eliminated = true
+expect("eliminated P1 is excluded from surviving count", CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated), 1)
 
 -- Eliminated or disconnected participant is excluded; dead player cannot extract.
 local eliminatedP2 = { P2 = true }
