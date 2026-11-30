@@ -1,54 +1,55 @@
-# 10 — Final Quality Score & Release Decision
+# 10 — Final Quality Score & Release Decision (Post-PR #52 Audit)
+
+> [!NOTE]
+> Оценка обновлена после влития **PR #47–#52** в `main` (`827abf2`).
+> По правилам `ANTIGRAVITY_RELEASE_ROADMAP.md` баллы **не завышаются** за наличие кода или юнит-тестов без фактического подтверждения в **Roblox Studio** (`TEST-00`).
+
+---
 
 ## 1. Category Scores (0–10 Scale)
 
 | Category | Weight | Score | Weighted | Key Justification |
 |---|---:|---:|---:|---|
-| Architecture and maintainability | 10% | 6.5 | 0.65 | Clean server DI & pure shared modules; penalized by 1,972-line monolithic client, dead `HideoutDeco` wiring, and root `default.project.json` drift. |
-| Gameplay reliability | 20% | 5.0 | 1.00 | Core loop is wired, but P0 late-joiner mid-raid spawn (`GAME-01`), P0 uncleared downed state on round end (`GAME-02`), taser/smoke blocked in extraction, and lasers bypassing downed state. |
-| Security and server authority | 15% | 6.5 | 0.975 | Good validation on most remotes; penalized by uncached/unthrottled `GetLeaderboard` (`SEC-01`), instant-revive `RevivePlayer` bypass (`SEC-02`), unrate-limited `DropItem` (`SEC-03`), and client-owned grapple physics. |
-| Data integrity and economy | 15% | 6.0 | 0.90 | Strong session lock & purchase rollback design; penalized by P0 `leaderstats` missing on deferred `finalizePlayerRemoval` (`DATA-01`), no save retry (`DATA-02`), and `BindToClose` missing deferred removals (`DATA-03`). |
-| NPC AI and gameplay depth | 10% | 5.5 | 0.55 | Guard, dog, camera, smoke, and noise systems exist; penalized by straight-line chase (`AI-01`), broken search pathing (`AI-02`), instant double-tap on downed players (`AI-03`), dog path spam (`AI-04`), and `LearningGuardService` leak (`PERF-02`). |
-| Visual quality and maps | 15% | 3.5 | 0.525 | 100% primitive `Part` geometry (no `MeshPart`s/3D models), flat shadowless lighting, and `Roof` height mismatch (`Y=34`) on `Archive` and `Docks` (`VIS-01`). |
-| UI and platform support | 5% | 4.0 | 0.20 | P0 discarded server notifications (`UI-01`), no health/downed HUD (`UI-02`), hardcoded Russian strings (`UI-03`), `C` keybind conflict (`UI-04`), no mobile taser button, and no gamepad modal focus. |
-| Testing and release process | 10% | 4.5 | 0.45 | CI runs Selene, Rojo builds, and Lune pure-logic tests, but 0% server/DataStore/remote test coverage, outdated `TestRunner.server.luau` (`TEST-01`), and zero Roblox Studio runtime verification. |
-| **Total Weighted Score** | **100%** | — | **5.25 / 10** | **Internal Testing Only (Release Blocked)** |
+| Architecture and maintainability | 10% | 7.0 | 0.70 | Clean server DI, pure shared modules, root `default.project.json` fixed (`ARCH-03`), `HideoutDecos` wired (`ARCH-02`); still penalized by monolithic `init.client.luau` (`ARCH-01`). |
+| Gameplay reliability | 20% | 7.0 | 1.40 | P0 lifecycle fixes landed in PR #47–#48 (`GAME-01`, `GAME-02`, `GAME-04`, `GAME-05`, `GAME-06`); capped at 7.0 until multiplayer/solo runtime scenarios (`RT-01`–`RT-08`) are executed in Roblox Studio. |
+| Security and server authority | 15% | 8.0 | 1.20 | `GetLeaderboard` cached/throttled (`SEC-01`), direct `RevivePlayer` rejected (`SEC-02`), `DropItem`/`GrappleEffect`/`BuyHideoutDeco` validated & rate-limited; remaining P2 trade-off is client-owned grapple physics. |
+| Data integrity and economy | 15% | 7.5 | 1.125 | Server-side `playerStats` mirror (`DATA-01`), save retries (`DATA-02`), `BindToClose` pending removal wait (`DATA-03`), session lock & per-player Studio session-only fallback (PR #52); capped pending Studio/live DataStore verification (`RT-09`–`RT-13`). |
+| NPC AI and gameplay depth | 10% | 7.0 | 0.70 | Chase/Search pathfinding (`AI-01`, `AI-02`), downed-target grace (`AI-03`), dog path cache (`AI-04`), and `LearningGuardService` leak fix (`PERF-02`) landed; pending Studio map runtime verification. |
+| Visual quality and maps | 15% | 4.5 | 0.675 | `RoofY` & `Docks` keycard headroom fixed (`VIS-01`), trophy pedestals (`VIS-02`), Hideout Decos (`ArmoredDoor`, `GoldTrophyStand`, `NeonSign`), and Replay bounds fixed; still 100% primitive `Part` geometry (no `MeshPart`s/3D models). |
+| UI and platform support | 5% | 7.5 | 0.375 | Toast notifications (`UI-01`), Health/Downed HUD (`UI-02`), full EN/RU localization (`UI-03`), `C` conflict resolved (`UI-04`), Field Guide & Settings (`UI-05`), mobile Taser, Gamepad `Activated` + focus stack; pending Device Emulator & Gamepad runtime verification. |
+| Testing and release process | 10% | 6.5 | 0.65 | Strong deterministic Lune suite (`tests/RaidProgression.spec.luau`), `TestRunner` fixed (`TEST-01`), CI workflow & `RELEASE_CANDIDATE_CHECKLIST.md` present; penalized by unexecuted Roblox Studio runtime tests (`TEST-00`) and local CLI tools absent in current environment. |
+| **Total Weighted Score** | **100%** | — | **6.83 / 10** | **Internal Testing Only (Blocked from Public Release by `TEST-00`)** |
 
 ---
 
-## 2. Release Decision
+## 2. Readiness Breakdown
+
+- **Техническая готовность:** **7.5 / 10** — Серверная архитектура, валидация Remotes, DataStore session lock / fallback и конфиги Rojo/CI выстроены корректно.
+- **Игровая готовность:** **7.0 / 10** — Полный цикл рейда, кооператива, контрактов и убежища реализован в коде, но требует обязательного живого прогона в Roblox Studio.
+- **Визуальная готовность:** **4.5 / 10** — Исправлены дефекты геометрии карт и добавлен декор убежища, однако окружение по-прежнему состоит из примитивных `Part` без `MeshPart`/3D-ассетов.
+- **Готовность к публичному релизу:** **НЕ ГОТОВ (`INTERNAL TESTING`)** — Публичный релиз заблокирован отсутствием подтверждённых runtime-тестов в Roblox Studio (`TEST-00`), а также необходимостью настройки и проверки Experience в Creator Hub (`PROD-01`–`PROD-04`).
+
+---
+
+## 3. Release Decision
+
 - **Current Tier:** **5.0–6.9 — Internal testing only.**
-- **Public Release Status:** **BLOCKED** due to 4 confirmed P0 defects (`DATA-01`, `GAME-01`, `GAME-02`, `UI-01`) and unverified Roblox Studio runtime behavior.
+- **Public Release Status:** **BLOCKED** (не является `RELEASE CANDIDATE` / `READY FOR PUBLIC RELEASE` до прохождения P0 runtime-проверок в Roblox Studio).
+
+### Blocking Gates Remaining
+1. **`TEST-00` (P0):** Не выполнен ни один runtime-тест из [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) в Roblox Studio (соло, 2 игрока, Downed/Revive, DataStore failure, Studio fallback, 3 карты).
+2. **`PROD-01` / `PROD-02` (P0):** Не проверены настройки Roblox Experience в Creator Hub и работа `PlayerProgress_v3` / `WeeklyCash_v2_*` / `GameAnalytics_v1` на закрытом staging/beta-сервере.
+
+### Non-Blocking Items (P1/P2)
+- **`VIS-03` (P1):** Переход с примитивных `Part` на 3D-модели/`MeshPart` (Phase 5) — желателен для публичного качества, либо документированный план ассетов.
+- **`ARCH-01` (P1):** Декомпозиция монолитного `NightRaid/src/client/init.client.luau` (отложена вне скоупа RC-аудита).
+- **`STORE-01` (P2):** Обновить [`NightRaid/STORE_LISTING.md`](../NightRaid/STORE_LISTING.md) (добавить `[H]` Field Guide, Settings и Hideout Decorations) и подготовить иконку/скриншоты.
+- **Repo cleanup (P3):** Удалить устаревший артефакт `NightRaid/NightRaidTests.rbxlx` из корня `NightRaid/`.
 
 ---
 
-## 3. Systems Ready vs Needing Improvement
+## 4. Next Steps to Reach Release Candidate
 
-### Ready (with minor polish)
-- `RaidProgression.luau`, `LootLogic.luau`, `NightEvents.luau`, `ContractService.luau` (clean, pure, deterministic).
-- `Remotes.luau` (centralized registry).
-- `DataService.luau` session lock & purchase lock architecture (once `DATA-01`, `DATA-02`, `DATA-03` are fixed).
-- `AnalyticsService.luau` (batched counter flush & shutdown handling).
-
-### Needs Improvement
-1. **Phase 1 (P0):** `init.server.luau`, `RoundController.luau`, `CoopService.luau`, `MapBuilder.luau` (late-joiner handling, downed cleanup, `extractingPlayers` cleanup, extraction-phase gadgets, laser damage routing).
-2. **Phase 2 (P0/P1):** `LeaderboardService.luau`, `CoopService.luau`, `LootService.luau` (`GetLeaderboard` cache/throttle, `RevivePlayer` hold validation, `DropItem` phase/rate limit).
-3. **Phase 3 (P0/P1):** `DataService.luau`, `init.server.luau` (server-side cash/stats table independent of `leaderstats`, `SavePlayerData` retries, `BindToClose` awaiting deferred removals).
-4. **Phase 4 (P1):** `GuardAI.luau`, `LearningGuardService.luau` (chase/search pathing, downed-target grace, dog path cache, remove `currentRaidPositions` leak).
-5. **Phase 5 (P1):** `MapBuilder.luau`, `MapConfigs.luau`, `HideoutBuilder.luau` (fix `RoofY` & `Docks` keycard height, fix trophy pedestals, 3D `MeshPart` visual upgrade plan).
-6. **Phase 6 (P0/P1):** `init.client.luau`, `CosmeticsConfig.luau`, `Locale.luau` (toast notifications, health/downed HUD, full localization, mobile taser & responsive modals, gamepad focus, client modularization).
-7. **Phase 8 (P0/P1):** `tests/` & `src/tests/` (fix `TestRunner.server.luau`, add mocked DataStore & remote validation tests, execute manual Roblox Studio test plan).
-
----
-
-## 4. Recommended Implementation Order & Complexity
-
-| Order | Phase | Target Files & Functions | Complexity | Acceptance Criteria |
-|---:|---|---|---|---|
-| 1 | **Phase 1 (Core Loop)** | `init.server.luau` (`InitPlayer`, `ResetPlayerForRound`, `FireTaser`, `ThrowSmoke`), `RoundController.luau` (`StartGameLoop`), `MapBuilder.luau` (`SpawnLasers`) | **Medium** | Late-joiners wait in hideout; downed state cleared on round end; `extractingPlayers` cleared; gadgets work in `ExtractionPhase`; lasers respect downed state. |
-| 2 | **Phase 3 (Data Integrity)** | `DataService.luau` (`LoadPlayerData`, `SavePlayerData`, `finalizePlayerRemoval`), `init.server.luau` (`BindToClose`) | **Medium** | `SavePlayerData` reads server-side cash/stats (not `leaderstats`), retries transient errors, and `BindToClose` awaits deferred removals. |
-| 3 | **Phase 2 (Security)** | `LeaderboardService.luau` (`GetTopPlayers`), `init.server.luau` (`GetLeaderboard`, `RevivePlayer`), `CoopService.luau` (`RevivePlayer`), `LootService.luau` (`DropItem`) | **Small** | `GetLeaderboard` cached 30–60s + rate-limited; `RevivePlayer` requires server-verified hold; `DropItem` rate-limited & phase-gated. |
-| 4 | **Phase 6 (UI P0s)** | `init.client.luau` (`inventoryUpdatedEvent`, `playerDownedStateEvent`, `ToggleCrouch`, `FireGrapple`), `CosmeticsConfig.luau`, `Locale.luau` | **Medium** | Toast banner displays all server messages; downed/health HUD visible; no hardcoded Russian in EN locale; keybind `C` conflict resolved. |
-| 5 | **Phase 4 (AI & Perf)** | `GuardAI.luau` (`SpawnGuard`, `SpawnPatrolDog`, `SpawnCamera`), `LearningGuardService.luau` (`TrackPlayerPositions`) | **Medium** | Guard pathfinds during Chase/Search; Dog caches paths; `currentRaidPositions` leak removed. |
-| 6 | **Phase 5 (Maps & Visuals)** | `MapBuilder.luau` (`BuildMap`), `MapConfigs.luau` (`Archive`, `Docks`), `HideoutBuilder.luau` (`Build`) | **Large** | `RoofY` matches walls; `Docks` keycard reachable; trophy pedestals reflect unlocked trophies; asset upgrade executed. |
-| 7 | **Phase 8 (Tests & RC)** | `tests/RaidProgression.spec.luau`, `src/tests/TestRunner.server.luau`, `AUDIT/RELEASE_CANDIDATE_CHECKLIST.md` | **Medium** | All CI tests pass, `TestRunner` fixed, mocked DataStore/remote tests added, Studio manual test plan executed. |
+1. **Прогнать CI / локальный тулчейн** (`selene`, `rojo`, `lune`) и зафиксировать зелёный статус `CI-01`–`CI-03`, `STAT-01`.
+2. **Выполнить все P0 runtime-тесты (`RT-01`–`RT-13`, `RT-19`, `RT-23`) в Roblox Studio** по инструкции в [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md).
+3. **Запустить Closed Beta (`PROD-01`–`PROD-04`)** для подтверждения работы production DataStore и настроек Experience.
