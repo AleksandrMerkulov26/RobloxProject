@@ -718,7 +718,7 @@ local function CreateMainUI()
     local currentExtractionMode = "inactive"
     local currentExtractionRemaining = 0
     local currentDownedRemaining = 30
-    local lastSummaryData: { Escaped: boolean, LootValue: number, ItemCount: number, TotalCash: number }? = nil
+    local lastSummaryData: { Escaped: boolean, LootValue: number, ItemCount: number, TotalCash: number, Breakdown: any? }? = nil
 
     local function bindHealthBar(char: Model)
         local hum = char:WaitForChild("Humanoid", 5) :: Humanoid?
@@ -934,7 +934,7 @@ local function CreateMainUI()
 
     local summaryModal = Instance.new("Frame")
     summaryModal.Parent = hud
-    summaryModal.Size = UDim2.new(0, 380, 0, 230)
+    summaryModal.Size = UDim2.new(0, 400, 0, 268)
     summaryModal.AnchorPoint = Vector2.new(0.5, 0.5)
     summaryModal.Position = UDim2.new(0.5, 0, 0.5, 0)
     summaryModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
@@ -954,14 +954,14 @@ local function CreateMainUI()
 
     local summaryDetails = Instance.new("TextLabel")
     summaryDetails.Parent = summaryModal
-    summaryDetails.Size = UDim2.new(1, -40, 0, 105)
-    summaryDetails.Position = UDim2.new(0, 20, 0, 62)
+    summaryDetails.Size = UDim2.new(1, -40, 0, 146)
+    summaryDetails.Position = UDim2.new(0, 20, 0, 58)
     summaryDetails.BackgroundTransparency = 1
     summaryDetails.Font = Enum.Font.GothamMedium
-    summaryDetails.TextSize = 16
+    summaryDetails.TextSize = 15
     summaryDetails.TextColor3 = Color3.fromRGB(230, 235, 240)
     summaryDetails.TextXAlignment = Enum.TextXAlignment.Left
-    summaryDetails.TextYAlignment = Enum.TextYAlignment.Center
+    summaryDetails.TextYAlignment = Enum.TextYAlignment.Top
     summaryDetails.TextWrapped = true
     summaryDetails.ZIndex = 71
 
@@ -2526,18 +2526,41 @@ local function CreateMainUI()
         end
     end)
 
-    raidSummaryEvent.OnClientEvent:Connect(function(escaped, lootValue, itemCount, totalCash)
+    local function formatSummaryDetails(escaped: boolean, lootValue: number, itemCount: number, totalCash: number, breakdown: any?): string
+        if not escaped then
+            return Locale.Format("SummaryFailedDetails", totalCash)
+        end
+        if type(breakdown) == "table" then
+            local lines = {
+                Locale.Format("SummaryItemsLine", itemCount),
+                Locale.Format("SummaryBaseLootLine", breakdown.BaseLootValue or lootValue),
+            }
+            local streakPct = breakdown.StreakBonusPercent or 0
+            if streakPct > 0 then
+                table.insert(lines, Locale.Format("SummaryStreakBonusLine", streakPct))
+            end
+            local coopPct = breakdown.CoopBonusPercent or 0
+            if coopPct > 0 then
+                table.insert(lines, Locale.Format("SummaryCoopBonusLine", coopPct))
+            end
+            table.insert(lines, Locale.Format("SummaryPayoutLine", breakdown.FinalPayout or lootValue))
+            table.insert(lines, Locale.Format("SummaryBalanceLine", breakdown.TotalCash or totalCash))
+            return table.concat(lines, "\n")
+        end
+        return Locale.Format("SummarySuccessDetails", itemCount, lootValue, totalCash)
+    end
+
+    raidSummaryEvent.OnClientEvent:Connect(function(escaped, lootValue, itemCount, totalCash, breakdown)
         lastSummaryData = {
             Escaped = escaped == true,
             LootValue = lootValue or 0,
             ItemCount = itemCount or 0,
             TotalCash = totalCash or 0,
+            Breakdown = breakdown,
         }
         summaryTitle.Text = escaped and Locale.Get("SummarySuccessTitle") or Locale.Get("SummaryFailedTitle")
         summaryTitle.TextColor3 = escaped and Color3.fromRGB(0, 255, 180) or Color3.fromRGB(255, 130, 100)
-        summaryDetails.Text = escaped
-            and Locale.Format("SummarySuccessDetails", itemCount, lootValue, totalCash)
-            or Locale.Format("SummaryFailedDetails", totalCash)
+        summaryDetails.Text = formatSummaryDetails(escaped == true, lootValue or 0, itemCount or 0, totalCash or 0, breakdown)
         summaryModal.Visible = true
     end)
 
@@ -2601,9 +2624,13 @@ local function CreateMainUI()
         replayButton.Text = Locale.Get("ViewReplayButton")
         if lastSummaryData then
             summaryTitle.Text = lastSummaryData.Escaped and Locale.Get("SummarySuccessTitle") or Locale.Get("SummaryFailedTitle")
-            summaryDetails.Text = lastSummaryData.Escaped
-                and Locale.Format("SummarySuccessDetails", lastSummaryData.ItemCount, lastSummaryData.LootValue, lastSummaryData.TotalCash)
-                or Locale.Format("SummaryFailedDetails", lastSummaryData.TotalCash)
+            summaryDetails.Text = formatSummaryDetails(
+                lastSummaryData.Escaped,
+                lastSummaryData.LootValue,
+                lastSummaryData.ItemCount,
+                lastSummaryData.TotalCash,
+                lastSummaryData.Breakdown
+            )
         end
 
         repTitle.Text = Locale.Get("ReplayTitle")

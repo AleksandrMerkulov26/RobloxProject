@@ -245,11 +245,7 @@ function CoopService.ClearDowned(player: Player)
 end
 
 function CoopService.CalculateCoopBonusPercent(survivingCount: number): number
-    if survivingCount <= 1 then
-        return 0
-    end
-    -- +15% за каждого выжившего напарника (до +45% для четверых)
-    return math.min((survivingCount - 1) * 15, 45)
+    return CoopLogic.CalculateCoopBonusPercent(survivingCount)
 end
 
 return CoopService

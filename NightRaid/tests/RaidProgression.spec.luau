@@ -723,6 +723,39 @@ local oobPosX, oobPosZ = ReplayLogic.WorldToCanvas(500, 500, 160, 160, 300, 300)
 expect("out-of-bounds positive X clamps to 300", oobPosX, 300)
 expect("out-of-bounds positive Z clamps to 300", oobPosZ, 300)
 
+-- Cooperative bonus and extraction reward breakdown tests (RT-02).
+expect("1 eligible player gets 0% coop bonus", CoopLogic.CalculateCoopBonusPercent(1), 0)
+expect("2 eligible players get 15% coop bonus", CoopLogic.CalculateCoopBonusPercent(2), 15)
+expect("3 eligible players get 30% coop bonus", CoopLogic.CalculateCoopBonusPercent(3), 30)
+expect("4 eligible players get 45% coop bonus", CoopLogic.CalculateCoopBonusPercent(4), 45)
+expect("5+ eligible players cap at 45% coop bonus", CoopLogic.CalculateCoopBonusPercent(5), 45)
+
+local soloReward = CoopLogic.CalculateExtractionReward(400, LootLogic.GetStreakBonusPercent(0), 1)
+expect("solo base loot preserved", soloReward.BaseLootValue, 400)
+expect("solo coop bonus is 0%", soloReward.CoopBonusPercent, 0)
+expect("solo final payout equals base loot", soloReward.FinalPayout, 400)
+
+local combinedReward = CoopLogic.CalculateExtractionReward(500, LootLogic.GetStreakBonusPercent(2), 2)
+expect("combined streak bonus is 20%", combinedReward.StreakBonusPercent, 20)
+expect("combined streak payout is 600", combinedReward.StreakPayout, 600)
+expect("combined coop bonus is 15%", combinedReward.CoopBonusPercent, 15)
+expect("combined final payout applies 15% on streak payout", combinedReward.FinalPayout, 690)
+
+local floorSolo = CoopLogic.CalculateExtractionReward(155, LootLogic.GetStreakBonusPercent(1), 2)
+expect("streak payout floors 155 * 1.10 to 170", floorSolo.StreakPayout, 170)
+expect("coop payout floors 170 * 1.15 to 195", floorSolo.FinalPayout, 195)
+
+local zeroReward = CoopLogic.CalculateExtractionReward(0, LootLogic.GetStreakBonusPercent(3), 2)
+expect("zero loot yields 0 payout even with bonuses", zeroReward.FinalPayout, 0)
+
+-- Two players with different individual loot values receive independent payouts (no shared-pool division).
+local p1Reward = CoopLogic.CalculateExtractionReward(424, LootLogic.GetStreakBonusPercent(0), 2)
+local p2Reward = CoopLogic.CalculateExtractionReward(271, LootLogic.GetStreakBonusPercent(0), 2)
+expect("player 1 payout floors 424 * 1.15 to 487", p1Reward.FinalPayout, 487)
+expect("player 2 payout floors 271 * 1.15 to 311", p2Reward.FinalPayout, 311)
+expect("player 1 base loot remains independent of player 2", p1Reward.BaseLootValue, 424)
+expect("player 2 base loot remains independent of player 1", p2Reward.BaseLootValue, 271)
+
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
     error(table.concat(failures, "\n"))
