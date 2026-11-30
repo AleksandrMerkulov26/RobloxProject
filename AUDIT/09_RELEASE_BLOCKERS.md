@@ -11,7 +11,9 @@
 | ID | Category | Location | Status | Summary |
 |---|---|---|---|---|
 | **TEST-00** | Verification | [`.github/workflows/night-raid-ci.yml`](../.github/workflows/night-raid-ci.yml), [`RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) | **OPEN (Unverified)** | **Unverified Critical Runtime Behavior:** CI проверяет только `selene`, сборки Rojo и чистые Luau-тесты в Lune (`CI-01`–`CI-03`, `STAT-01`). Ни один runtime-сценарий (`RT-01`–`RT-23`) в Roblox Studio не выполнен. |
-| **PROD-01 / PROD-02** | Release Config | Roblox Creator Hub, [`DataService.luau`](../NightRaid/src/server/DataService.luau#L15-L21) | **OPEN (Unverified)** | Настройки Experience в Creator Hub (Max Players = 4, Privacy/Maturity, API Access) и работа `PlayerProgress_v3` / `WeeklyCash_v2_*` / `GameAnalytics_v1` на закрытом staging-плейсе не проверены. |
+| **PROD-01** | Release Config | Roblox Creator Hub, [`RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) | **OPEN (Unverified)** | Настройки Experience в Creator Hub (Max Players = `4`, Privacy/Maturity, Permissions, API Access, отсутствие неавторизованных зависимостей) не проверены. |
+| **PROD-02** | Release Config | [`DataService.luau`](../NightRaid/src/server/DataService.luau#L15-L21), [`LeaderboardService.luau`](../NightRaid/src/server/LeaderboardService.luau#L35), [`AnalyticsService.luau`](../NightRaid/src/server/AnalyticsService.luau#L13) | **OPEN (Unverified)** | Работа `PlayerProgress_v3`, `WeeklyCash_v2_*` и `GameAnalytics_v1` на закрытом staging/beta-сервере не проверена. |
+| **PROD-04** | Release Gate | [`RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) | **OPEN (Unverified)** | Ограниченный запуск (Closed Beta / Soft Launch) перед полным публичным релизом не проведён. |
 
 ---
 
@@ -21,7 +23,7 @@
 |---|---|---|---|---|---|
 | **ARCH-01** | **P1** | Architecture | [`init.client.luau`](../NightRaid/src/client/init.client.luau) | **OPEN** | Монолитный клиентский скрипт (>2 700 строк). Намеренно оставлен вне скоупа RC-подготовки. |
 | **VIS-03** | **P1** | Visuals | [`MapBuilder.luau`](../NightRaid/src/server/MapBuilder.luau), [`HideoutBuilder.luau`](../NightRaid/src/server/HideoutBuilder.luau) | **OPEN** | Окружение построено из примитивных `Part` без 3D-моделей/`MeshPart` (Phase 5). |
-| **STORE-01** | **P2** | Release Prep | [`STORE_LISTING.md`](../NightRaid/STORE_LISTING.md) | **OPEN** | Описание в магазине не отражает `[H]` Field Guide, Settings и Hideout Decorations (PR #51–#52); иконка и скриншоты находятся вне репозитория. |
+| **PROD-03 / STORE-01** | **P1** | Release Prep | [`STORE_LISTING.md`](../NightRaid/STORE_LISTING.md), [`RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) | **OPEN (Unverified)** | Описание в магазине не отражает `[H]` Field Guide, Settings и Hideout Decorations (PR #51–#52); иконка и скриншоты находятся вне репозитория и не сверены на странице игры. |
 | **REPO-01** | **P3** | Repo Hygiene | `NightRaid/NightRaidTests.rbxlx` | **OPEN** | В корне `NightRaid/` лежит устаревший бинарник `NightRaidTests.rbxlx` (в production Rojo build не попадает). |
 
 ---

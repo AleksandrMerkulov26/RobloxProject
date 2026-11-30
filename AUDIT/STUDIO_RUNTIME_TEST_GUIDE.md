@@ -62,13 +62,27 @@ cd g:\RobloxProject\NightRaid
 
 ### `RT-23` Все три карты (`Warehouse`, `Archive`, `Docks`)
 - **Что сделать (без ожидания случайной ротации и без правки кода):**
-  1. **Проверка геометрии каждой карты (воспроизводимо):** в Studio откройте **View → Command Bar** (в режиме Edit до запуска Play) и по очереди выполните для `"Warehouse"`, `"Archive"` и `"Docks"`:
+  1. **Проверка геометрии каждой карты (воспроизводимо):** в Studio откройте **View → Command Bar** (в режиме Edit до запуска Play) и выполните **по очереди** для каждой из трёх карт (`MapBuilder.BuildMap` при каждом вызове пересоздаёт `workspace.HeistFacility`, поэтому между командами осмотрите сцену):
      ```lua
+     local MapConfigs = require(game.ReplicatedStorage.Shared.MapConfigs)
+     local MapBuilder = require(game.ServerScriptService.Server.MapBuilder)
+
+     -- 1. Warehouse
+     MapBuilder.BuildMap(MapConfigs.Get("Warehouse"), function() end)
+     ```
+     ```lua
+     -- 2. Archive
+     local MapConfigs = require(game.ReplicatedStorage.Shared.MapConfigs)
+     local MapBuilder = require(game.ServerScriptService.Server.MapBuilder)
+     MapBuilder.BuildMap(MapConfigs.Get("Archive"), function() end)
+     ```
+     ```lua
+     -- 3. Docks
      local MapConfigs = require(game.ReplicatedStorage.Shared.MapConfigs)
      local MapBuilder = require(game.ServerScriptService.Server.MapBuilder)
      MapBuilder.BuildMap(MapConfigs.Get("Docks"), function() end)
      ```
-     Осмотрите `workspace.HeistFacility`: потолки (`Roof`), стены и 3-й ярус контейнеров в `Docks`.
+     На каждой карте осмотрите `workspace.HeistFacility`: потолки (`Roof`), стены, проходы и 3-й ярус контейнеров в `Docks`.
   2. **Проверка AI и геймплея:** запустите **Play** и проверьте патрули, камеры и лазеры на выпавших картах.
 - **Что должно произойти:** Нет зазоров между стенами и крышей, ключ-карты не застревают в потолке/стенах, охранники не застревают насмерть.
 - **Где смотреть результат:** 3D-сцена `workspace.HeistFacility` в Studio и Output.
@@ -168,4 +182,4 @@ cd g:\RobloxProject\NightRaid
 
 1. После каждой группы скопируйте предупреждения/ошибки из окна **Output** (отдельно Server и Client, если был Local Server).
 2. В файле [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) замените `NOT TESTED` на `PASS` или `FAIL` для проверенных `RT-*` строк (указав дату и заметку при `FAIL`).
-3. Если все **P0** сценарии (`RT-01`–`RT-13`, `RT-19`, `RT-23`) получили `PASS`, можно переходить к закрытому staging-тесту (`PROD-01`–`PROD-04`) для получения статуса **Release Candidate**.
+3. Если все **P0** сценарии (`RT-01`–`RT-13`, `RT-19`, `RT-23`) получили `PASS`, проект достигает статуса **Release Candidate** и можно переходить к проверкам перед публичным запуском (`PROD-01`, `PROD-02`, `PROD-04` [P0] и `PROD-03` [P1]).

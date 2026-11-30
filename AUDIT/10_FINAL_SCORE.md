@@ -36,15 +36,17 @@
 - **Current Tier:** **5.0–6.9 — Internal testing only.**
 - **Public Release Status:** **BLOCKED** (не является `RELEASE CANDIDATE` / `READY FOR PUBLIC RELEASE` до прохождения P0 runtime-проверок в Roblox Studio).
 
-### Blocking Gates Remaining
-1. **`TEST-00` (P0):** Не выполнен ни один runtime-тест из [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) в Roblox Studio (соло, 2 игрока, Downed/Revive, DataStore failure, Studio fallback, 3 карты).
-2. **`PROD-01` / `PROD-02` (P0):** Не проверены настройки Roblox Experience в Creator Hub и работа `PlayerProgress_v3` / `WeeklyCash_v2_*` / `GameAnalytics_v1` на закрытом staging/beta-сервере.
+### Blocking Gates Remaining (P0)
+1. **`TEST-00` (P0):** Не выполнен ни один runtime-тест из [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) в Roblox Studio (`RT-01`–`RT-23`).
+2. **`PROD-01` (P0):** Не проверены настройки Roblox Experience в Creator Hub (Max Players = `4`, Privacy/Maturity, Permissions, API Access).
+3. **`PROD-02` (P0):** Не проверена работа `PlayerProgress_v3`, `WeeklyCash_v2_*` и `GameAnalytics_v1` на закрытом staging/beta-сервере.
+4. **`PROD-04` (P0):** Не проведён ограниченный запуск (Closed Beta / Soft Launch) перед полным публичным релизом.
 
-### Non-Blocking Items (P1/P2)
+### Non-Blocking Items (P1–P3)
+- **`PROD-03 / STORE-01` (P1):** Актуализировать [`NightRaid/STORE_LISTING.md`](../NightRaid/STORE_LISTING.md) (добавить `[H]` Field Guide, Settings и Hideout Decorations) и сверить иконку/скриншоты в Creator Hub.
 - **`VIS-03` (P1):** Переход с примитивных `Part` на 3D-модели/`MeshPart` (Phase 5) — желателен для публичного качества, либо документированный план ассетов.
 - **`ARCH-01` (P1):** Декомпозиция монолитного `NightRaid/src/client/init.client.luau` (отложена вне скоупа RC-аудита).
-- **`STORE-01` (P2):** Обновить [`NightRaid/STORE_LISTING.md`](../NightRaid/STORE_LISTING.md) (добавить `[H]` Field Guide, Settings и Hideout Decorations) и подготовить иконку/скриншоты.
-- **Repo cleanup (P3):** Удалить устаревший артефакт `NightRaid/NightRaidTests.rbxlx` из корня `NightRaid/`.
+- **`REPO-01` (P3):** Удалить устаревший артефакт `NightRaid/NightRaidTests.rbxlx` из корня `NightRaid/`.
 
 ---
 
