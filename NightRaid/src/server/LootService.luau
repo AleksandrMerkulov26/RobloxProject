@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
+local PromptValidation = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PromptValidation"))
 local Remotes = require(script.Parent:WaitForChild("Remotes"))
 
 local LootService = {}
@@ -49,17 +50,20 @@ local getEffectiveMaxWeightFn: ((player: Player) -> number)?
 local getActiveLoadoutFn: ((player: Player) -> any)?
 local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local isPlayerDownedFn: ((player: Player) -> boolean)?
+local isRaidParticipantFn: ((player: Player) -> boolean)?
 
 function LootService.SetDependencies(deps: {
     GetEffectiveMaxWeight: (player: Player) -> number,
     GetActiveLoadout: (player: Player) -> any,
     IsPlayerEliminated: (player: Player) -> boolean,
     IsPlayerDowned: ((player: Player) -> boolean)?,
+    IsRaidParticipant: ((player: Player) -> boolean)?,
 })
     getEffectiveMaxWeightFn = deps.GetEffectiveMaxWeight
     getActiveLoadoutFn = deps.GetActiveLoadout
     isPlayerEliminatedFn = deps.IsPlayerEliminated
     isPlayerDownedFn = deps.IsPlayerDowned
+    isRaidParticipantFn = deps.IsRaidParticipant
 end
 
 function LootService.GetInventory(player: Player): InventoryData?
@@ -125,15 +129,45 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
     local isClaimed = false
 
     prompt.Triggered:Connect(function(player: Player)
-        if isClaimed then return end
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+        local distance = math.huge
+        if hrp and itemPart.Parent then
+            local localPos = itemPart.CFrame:PointToObjectSpace(hrp.Position)
+            local halfSize = itemPart.Size * 0.5
+            local clamped = Vector3.new(
+                math.clamp(localPos.X, -halfSize.X, halfSize.X),
+                math.clamp(localPos.Y, -halfSize.Y, halfSize.Y),
+                math.clamp(localPos.Z, -halfSize.Z, halfSize.Z)
+            )
+            distance = (localPos - clamped).Magnitude
+        end
 
-        local phase = Remotes.CurrentPhase.Value
-        if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+        local isParticipant = if isRaidParticipantFn then isRaidParticipantFn(player) else true
+        local isElim = isPlayerEliminatedFn ~= nil and isPlayerEliminatedFn(player)
+        local isDowned = isPlayerDownedFn ~= nil and isPlayerDownedFn(player)
+
+        if not PromptValidation.CanTriggerRaidPrompt({
+            IsConnected = player.Parent == _Players,
+            HasCharacter = character ~= nil,
+            HasHumanoid = humanoid ~= nil,
+            IsAlive = humanoid ~= nil and humanoid.Health > 0,
+            HasRootPart = hrp ~= nil,
+            Phase = Remotes.CurrentPhase.Value,
+            IsParticipant = isParticipant,
+            IsEliminated = isElim,
+            IsDowned = isDowned,
+            Distance = distance,
+            MaxActivationDistance = prompt.MaxActivationDistance,
+            TargetAvailable = itemPart.Parent ~= nil,
+            AlreadyClaimed = isClaimed,
+        }) then
+            return
+        end
 
         local inv = playerInventories[player]
         if not inv or inv.Escaped then return end
-        if isPlayerEliminatedFn and isPlayerEliminatedFn(player) then return end
-        if isPlayerDownedFn and isPlayerDownedFn(player) then return end
 
         local effectiveMaxWeight = getEffectiveMaxWeightFn and getEffectiveMaxWeightFn(player) or Config.MaxInventoryWeight
         local currentLoadout = getActiveLoadoutFn and getActiveLoadoutFn(player) or Config.Loadouts[1]

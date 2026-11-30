@@ -110,6 +110,13 @@ LootService.SetDependencies({
     GetActiveLoadout = function(player: Player) return LoadoutService.GetActiveLoadout(player) end,
     IsPlayerEliminated = isPlayerEliminated,
     IsPlayerDowned = function(player: Player) return CoopService.IsDowned(player) end,
+    IsRaidParticipant = RoundController.IsRaidParticipant,
+})
+
+MapBuilder.SetDependencies({
+    IsRaidParticipant = RoundController.IsRaidParticipant,
+    IsPlayerEliminated = isPlayerEliminated,
+    IsPlayerDowned = function(player: Player) return CoopService.IsDowned(player) end,
 })
 
 local applyPlayerDamageFn: ((humanoid: Humanoid, damage: number) -> ())?
