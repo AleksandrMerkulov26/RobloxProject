@@ -107,6 +107,12 @@ local Translations: { [string]: { en: string, ru: string } } = {
         en = "Items Extracted: %d\nLoot Value: $%d\nPermanent Balance: $%d",
         ru = "Вынесено предметов: %d\nСтоимость добычи: $%d\nПостоянный баланс: $%d"
     },
+    ["SummaryItemsLine"] = { en = "Items Extracted: %d", ru = "Вынесено предметов: %d" },
+    ["SummaryBaseLootLine"] = { en = "Loot Value: $%d", ru = "Базовая добыча: $%d" },
+    ["SummaryStreakBonusLine"] = { en = "Streak Bonus: +%d%%", ru = "Бонус за серию: +%d%%" },
+    ["SummaryCoopBonusLine"] = { en = "Co-op Bonus (your payout): +%d%%", ru = "Командный бонус (к вашей выручке): +%d%%" },
+    ["SummaryPayoutLine"] = { en = "Raid Payout: $%d", ru = "Итоговая выплата: $%d" },
+    ["SummaryBalanceLine"] = { en = "Total Balance: $%d", ru = "Постоянный баланс: $%d" },
     ["SummaryFailedDetails"] = {
         en = "Extraction failed.\nLoot lost.\nPermanent Balance: $%d",
         ru = "Эвакуация не состоялась.\nДобыча потеряна.\nПостоянный баланс: $%d"

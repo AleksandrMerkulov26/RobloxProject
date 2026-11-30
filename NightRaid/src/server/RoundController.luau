@@ -4,6 +4,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local CoopLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CoopLogic"))
 local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LootLogic"))
 local NightEvents = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NightEvents"))
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
@@ -413,16 +414,20 @@ function RoundController.StartGameLoop()
                                 local streakStat = leaderstats and leaderstats:FindFirstChild("Streak") :: IntValue?
                                 local prevStreak = streakStat and streakStat.Value or 0
 
-                                local alivePlayersCount = 0
-                                for _, p in Players:GetPlayers() do
-                                    if not (isPlayerEliminatedFn and isPlayerEliminatedFn(p)) then
-                                        alivePlayersCount += 1
+                                local alivePlayersCount = CoopLogic.CountSurvivingParticipants(
+                                    raidParticipants,
+                                    function(p: Player): boolean
+                                        return p.Parent == Players
+                                    end,
+                                    function(p: Player): boolean
+                                        return isPlayerEliminatedFn ~= nil and isPlayerEliminatedFn(p)
                                     end
-                                end
-                                local coopBonusPercent = CoopService.CalculateCoopBonusPercent(alivePlayersCount)
+                                )
 
-                                local streakPayout = LootLogic.ApplyStreakBonus(inv.TotalValue, prevStreak)
-                                local payout = math.floor(streakPayout * (100 + coopBonusPercent) / 100)
+                                local bonusPercent = LootLogic.GetStreakBonusPercent(prevStreak)
+                                local breakdown = CoopLogic.CalculateExtractionReward(inv.TotalValue, bonusPercent, alivePlayersCount)
+                                local coopBonusPercent = breakdown.CoopBonusPercent
+                                local payout = breakdown.FinalPayout
                                 if cash then cash.Value += payout end
 
                                 local updatedRaids, updatedStreak = RaidProgression.ApplyOutcome(
@@ -519,7 +524,6 @@ function RoundController.StartGameLoop()
                                     end
                                 end
 
-                                local bonusPercent = LootLogic.GetStreakBonusPercent(prevStreak)
                                 if bonusPercent > 0 then
                                     Remotes.InventoryUpdated:FireClient(player, inv, {
                                         Key = "StreakBonusNotification",
@@ -533,7 +537,16 @@ function RoundController.StartGameLoop()
                                     })
                                 end
 
-                                Remotes.ShowRaidSummary:FireClient(player, true, payout, #inv.Items, (cash and cash.Value) or 0)
+                                local totalCash = (cash and cash.Value) or 0
+                                local summaryBreakdown = {
+                                    BaseLootValue = breakdown.BaseLootValue,
+                                    StreakBonusPercent = breakdown.StreakBonusPercent,
+                                    StreakPayout = breakdown.StreakPayout,
+                                    CoopBonusPercent = breakdown.CoopBonusPercent,
+                                    FinalPayout = breakdown.FinalPayout,
+                                    TotalCash = totalCash,
+                                }
+                                Remotes.ShowRaidSummary:FireClient(player, true, payout, #inv.Items, totalCash, summaryBreakdown)
                                 local currentLoadout = LoadoutService.GetActiveLoadout(player)
                                 AnalyticsService.OnPlayerEscaped(player, payout, #inv.Items, currentLoadout.Id)
                                 if player.Character and getHideoutSpawnFn then

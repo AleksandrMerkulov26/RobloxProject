@@ -34,4 +34,54 @@ function CoopLogic.GetReviveHealth(rescuerRole: string?): number
     return 45
 end
 
+export type ExtractionRewardBreakdown = {
+    BaseLootValue: number,
+    StreakBonusPercent: number,
+    StreakPayout: number,
+    CoopBonusPercent: number,
+    FinalPayout: number,
+}
+
+function CoopLogic.CalculateCoopBonusPercent(survivingCount: number): number
+    if survivingCount <= 1 then
+        return 0
+    end
+    -- +15% за каждого выжившего напарника (до +45% для четверых)
+    return math.min((survivingCount - 1) * 15, 45)
+end
+
+function CoopLogic.CountSurvivingParticipants(
+    participants: { [any]: boolean },
+    isConnected: (player: any) -> boolean,
+    isEliminated: (player: any) -> boolean
+): number
+    local count = 0
+    for participant, isActive in pairs(participants) do
+        if isActive and isConnected(participant) and not isEliminated(participant) then
+            count += 1
+        end
+    end
+    return count
+end
+
+function CoopLogic.CalculateExtractionReward(
+    baseLootValue: number,
+    streakBonusPercent: number,
+    survivingCount: number
+): ExtractionRewardBreakdown
+    local safeBase = math.max(0, math.floor(baseLootValue or 0))
+    local safeStreakPercent = math.max(0, math.floor(streakBonusPercent or 0))
+    local streakPayout = math.floor(safeBase * (100 + safeStreakPercent) / 100)
+    local coopBonusPercent = CoopLogic.CalculateCoopBonusPercent(survivingCount)
+    local finalPayout = math.floor(streakPayout * (100 + coopBonusPercent) / 100)
+
+    return {
+        BaseLootValue = safeBase,
+        StreakBonusPercent = safeStreakPercent,
+        StreakPayout = streakPayout,
+        CoopBonusPercent = coopBonusPercent,
+        FinalPayout = finalPayout,
+    }
+end
+
 return CoopLogic
