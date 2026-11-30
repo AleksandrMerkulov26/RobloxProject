@@ -246,3 +246,25 @@ $$\text{coopBonusPercent} = \begin{cases} 0, & \text{если } \text{alivePlaye
 - **Необходимый повторный тест (`RT-02`):**
   1. Запустить Studio Local Server (2 клиента), зафиксировать в инвентаре каждого игрока стоимость лута (`inv.TotalValue`) и текущий `Streak` до входа в зону эвакуации.
   2. Эвакуироваться обоими игроками с небольшой паузой, проверить левый верхний угол экрана на наличие тоста `TeamBonusNotice` и сверить начисленную сумму по формуле $\lfloor \lfloor \text{TotalValue} \times (1 + \text{streak\%}) \rfloor \times 1.15 \rfloor$.
+
+---
+
+## 13. Verification Update: PR #53 (`fix/rt02-team-bonus-summary` @ `6dd02e3`)
+
+В рамках **PR #53** (`fix/rt02-team-bonus-summary` → `chore/rc-phase8-9-audit`, commit `6dd02e322f6093c969fb78e99069b5bf1d28446a`) устранены замечания `P2-02`, `P2-03` и UI-разбивка `ShowRaidSummary`:
+
+1. **Подсчёт команды по `raidParticipants` вместо `Players:GetPlayers()`:**
+   - В [`CoopLogic.luau`](../NightRaid/src/shared/CoopLogic.luau#L52-L64) добавлена чистая функция `CoopLogic.CountSurvivingParticipants(participants, isConnected, isEliminated)`.
+   - В [`RoundController.luau`](../NightRaid/src/server/RoundController.luau#L417-L429) `alivePlayersCount` теперь считается строго по `raidParticipants` с фильтрацией `p.Parent == Players` и `not isPlayerEliminatedFn(p)`.
+   - Посторонние игроки в лобби, выбывшие (`Eliminated`) и отключившиеся игроки исключены из подсчёта.
+   - Ранее эвакуировавшийся участник (`inv.Escaped = true`) **не** помечается как элиминированный и остаётся в `raidParticipants`, поэтому учитывается как выживший напарник при расчёте бонуса для следующего эвакуирующегося игрока.
+2. **Серверная разбивка награды и UI итогов рейда:**
+   - В [`CoopLogic.luau`](../NightRaid/src/shared/CoopLogic.luau#L66-L86) добавлена `CalculateExtractionReward`; `RoundController.luau` передаёт `summaryBreakdown` (`BaseLootValue`, `StreakBonusPercent`, `StreakPayout`, `CoopBonusPercent`, `FinalPayout`, `TotalCash`) 5-м аргументом в `Remotes.ShowRaidSummary:FireClient`.
+   - В [`init.client.luau`](../NightRaid/src/client/init.client.luau#L935-L966) и [`Locale.luau`](../NightRaid/src/shared/Locale.luau#L106-L115) `summaryModal` отображает индивидуальную разбивку на EN и RU (скрывая нулевые бонусы и поддерживая live-смену языка). Экономика (`0%` / `15%` / `30%` / `45%`, streak, цены, контракты, DataStore) не изменена.
+3. **Новые автоматические тесты ([`RaidProgression.spec.luau:726-816`](../NightRaid/tests/RaidProgression.spec.luau#L726-L816)):**
+   - Кооперативные проценты (`1 → 0%`, `2 → 15%`, `3 → 30%`, `4/5+ → 45%`), комбинированный бонус со `Streak`, округление `math.floor`, нулевой лут, независимость выплат двух игроков (`424 → 487`, `271 → 311`).
+   - Выбор участников по `raidParticipants` (посторонний в лобби, последовательная эвакуация, выбывший, отключившийся) и паритет округления с `LootLogic.ApplyStreakBonus`.
+4. **Статус проверок и `RT-02`:**
+   - **Rojo 7.7.1 (`default.project.json` и `test.project.json`):** `PASS`.
+   - **Selene / Lune / GitHub Actions:** `NOT RUN` (локально `selene` и `lune` не установлены; CI настроен только на `main`).
+   - **Итоговый статус `RT-02`:** **`UNVERIFIED`** до повторной ручной проверки в **Roblox Studio** (2+ клиента, проверка `SummaryModal` и `Cash` на EN/RU).
