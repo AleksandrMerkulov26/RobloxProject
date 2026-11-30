@@ -723,6 +723,126 @@ local oobPosX, oobPosZ = ReplayLogic.WorldToCanvas(500, 500, 160, 160, 300, 300)
 expect("out-of-bounds positive X clamps to 300", oobPosX, 300)
 expect("out-of-bounds positive Z clamps to 300", oobPosZ, 300)
 
+-- Cooperative bonus and extraction reward breakdown tests (RT-02).
+expect("1 eligible player gets 0% coop bonus", CoopLogic.CalculateCoopBonusPercent(1), 0)
+expect("2 eligible players get 15% coop bonus", CoopLogic.CalculateCoopBonusPercent(2), 15)
+expect("3 eligible players get 30% coop bonus", CoopLogic.CalculateCoopBonusPercent(3), 30)
+expect("4 eligible players get 45% coop bonus", CoopLogic.CalculateCoopBonusPercent(4), 45)
+expect("5+ eligible players cap at 45% coop bonus", CoopLogic.CalculateCoopBonusPercent(5), 45)
+
+local soloReward = CoopLogic.CalculateExtractionReward(400, LootLogic.GetStreakBonusPercent(0), 1)
+expect("solo base loot preserved", soloReward.BaseLootValue, 400)
+expect("solo coop bonus is 0%", soloReward.CoopBonusPercent, 0)
+expect("solo final payout equals base loot", soloReward.FinalPayout, 400)
+
+local combinedReward = CoopLogic.CalculateExtractionReward(500, LootLogic.GetStreakBonusPercent(2), 2)
+expect("combined streak bonus is 20%", combinedReward.StreakBonusPercent, 20)
+expect("combined streak payout is 600", combinedReward.StreakPayout, 600)
+expect("combined coop bonus is 15%", combinedReward.CoopBonusPercent, 15)
+expect("combined final payout applies 15% on streak payout", combinedReward.FinalPayout, 690)
+
+local floorSolo = CoopLogic.CalculateExtractionReward(155, LootLogic.GetStreakBonusPercent(1), 2)
+expect("streak payout floors 155 * 1.10 to 170", floorSolo.StreakPayout, 170)
+expect("coop payout floors 170 * 1.15 to 195", floorSolo.FinalPayout, 195)
+
+local zeroReward = CoopLogic.CalculateExtractionReward(0, LootLogic.GetStreakBonusPercent(3), 2)
+expect("zero loot yields 0 payout even with bonuses", zeroReward.FinalPayout, 0)
+
+-- Two players with different individual loot values receive independent payouts (no shared-pool division).
+local p1Reward = CoopLogic.CalculateExtractionReward(424, LootLogic.GetStreakBonusPercent(0), 2)
+local p2Reward = CoopLogic.CalculateExtractionReward(271, LootLogic.GetStreakBonusPercent(0), 2)
+expect("player 1 payout floors 424 * 1.15 to 487", p1Reward.FinalPayout, 487)
+expect("player 2 payout floors 271 * 1.15 to 311", p2Reward.FinalPayout, 311)
+expect("player 1 base loot remains independent of player 2", p1Reward.BaseLootValue, 424)
+expect("player 2 base loot remains independent of player 1", p2Reward.BaseLootValue, 271)
+
+-- Roster-based surviving participant counting (excludes lobby bystanders, disconnected, and eliminated).
+local roster2PlusBystander = { P1 = true, P2 = true }
+local connectedAll = { P1 = true, P2 = true, Bystander = true }
+local eliminatedNone = {}
+local survivingWithBystander = CoopLogic.CountSurvivingParticipants(
+    roster2PlusBystander,
+    function(p) return connectedAll[p] == true end,
+    function(p) return eliminatedNone[p] == true end
+)
+expect("two raid participants plus lobby bystander count as 2 surviving", survivingWithBystander, 2)
+expect("two raid participants plus bystander yield 15% not 30%", CoopLogic.CalculateCoopBonusPercent(survivingWithBystander), 15)
+
+-- Sequential extraction state simulation: P1 extracts first (Escaped = true, still connected,
+-- not eliminated) while a lobby bystander is connected; P2 extracts later and still gets 15%.
+local simRoster = { P1 = true, P2 = true }
+local simStates = {
+    P1 = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 400, Streak = 0 },
+    P2 = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 300, Streak = 1 },
+    Bystander = { Connected = true, Eliminated = false, Downed = false, Escaped = false, Loot = 999, Streak = 0 },
+}
+local function simIsConnected(id)
+    return simStates[id] ~= nil and simStates[id].Connected == true
+end
+local function simIsEliminated(id)
+    return simStates[id] == nil or simStates[id].Eliminated == true
+end
+local function simExtract(id)
+    local st = simStates[id]
+    if not st or not RaidProgression.CanParticipateInExtraction("ExtractionPhase", st.Eliminated, st.Downed, st.Escaped) then
+        return nil
+    end
+    st.Escaped = true
+    local surviving = CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated)
+    return CoopLogic.CalculateExtractionReward(st.Loot, LootLogic.GetStreakBonusPercent(st.Streak), surviving)
+end
+
+local simP1Reward = simExtract("P1")
+expect("P1 extracts first with 15% coop bonus", simP1Reward and simP1Reward.CoopBonusPercent, 15)
+expect("P1 payout is 460", simP1Reward and simP1Reward.FinalPayout, 460)
+expect("P1 cannot extract twice", simExtract("P1"), nil)
+expect("P1 remains connected and non-eliminated after escaping", simStates.P1.Connected and not simStates.P1.Eliminated, true)
+
+local simP2Reward = simExtract("P2")
+expect("P2 extracts later and still counts escaped P1 (15%, not 30% with bystander)", simP2Reward and simP2Reward.CoopBonusPercent, 15)
+expect("P2 payout applies 15% on 330 streak payout -> 379", simP2Reward and simP2Reward.FinalPayout, 379)
+
+-- If P1 disconnects or is eliminated before P2 extracts, P1 is no longer counted.
+simStates.P1.Connected = false
+expect("disconnected P1 is excluded from surviving count", CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated), 1)
+simStates.P1.Connected = true
+simStates.P1.Eliminated = true
+expect("eliminated P1 is excluded from surviving count", CoopLogic.CountSurvivingParticipants(simRoster, simIsConnected, simIsEliminated), 1)
+
+-- Eliminated or disconnected participant is excluded; dead player cannot extract.
+local eliminatedP2 = { P2 = true }
+local survivingAfterDeath = CoopLogic.CountSurvivingParticipants(
+    roster2PlusBystander,
+    function(p) return connectedAll[p] == true end,
+    function(p) return eliminatedP2[p] == true end
+)
+expect("eliminated participant is excluded from surviving count", survivingAfterDeath, 1)
+expect("solo surviving extractor gets 0% coop bonus", CoopLogic.CalculateCoopBonusPercent(survivingAfterDeath), 0)
+expect("eliminated second player cannot extract for reward", RaidProgression.CanParticipateInExtraction("ExtractionPhase", true, false, false), false)
+
+local disconnectedP2 = { P1 = true, Bystander = true }
+local survivingAfterDisconnect = CoopLogic.CountSurvivingParticipants(
+    roster2PlusBystander,
+    function(p) return disconnectedP2[p] == true end,
+    function(p) return eliminatedNone[p] == true end
+)
+expect("disconnected participant is excluded even if still in roster table", survivingAfterDisconnect, 1)
+
+-- Rounding parity between CalculateExtractionReward.StreakPayout and LootLogic.ApplyStreakBonus.
+local parityValues = { 0, 155, 271, 424, 999 }
+local parityMatches = true
+for _, baseVal in ipairs(parityValues) do
+    for streakVal = 0, 5 do
+        local expectedStreak = LootLogic.ApplyStreakBonus(baseVal, streakVal)
+        local calc = CoopLogic.CalculateExtractionReward(baseVal, LootLogic.GetStreakBonusPercent(streakVal), 1)
+        if calc.StreakPayout ~= expectedStreak or calc.FinalPayout ~= expectedStreak then
+            parityMatches = false
+            break
+        end
+    end
+end
+expect("CalculateExtractionReward matches LootLogic.ApplyStreakBonus rounding across all streaks", parityMatches, true)
+
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
     error(table.concat(failures, "\n"))
