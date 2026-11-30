@@ -7,7 +7,7 @@
 **Latest verified CI run:** `46499513549`  
 **CI status:** Success  
 **Automated gameplay checks:** 281 passed, 0 failed  
-**Document status:** Authoritative project roadmap (NR-001 branch prepared — awaiting review and PR creation)
+**Document status:** Authoritative project roadmap (NR-001 PR #55 OPEN — awaiting review and merge)
 
 ---
 
@@ -104,7 +104,7 @@ The project must not accumulate unrelated refactoring while critical gameplay an
 
 ### NR-001 — Consolidate project documentation
 
-Status: BRANCH PREPARED — AWAITING REVIEW AND PR CREATION (`docs/consolidated-roadmap-v2`)
+Status: PR #55 OPEN — awaiting review and merge (`docs/consolidated-roadmap-v2`)
 
 Actions:
 
