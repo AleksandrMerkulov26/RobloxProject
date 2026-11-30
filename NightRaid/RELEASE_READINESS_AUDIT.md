@@ -1,3 +1,6 @@
+> [!NOTE]
+> **HISTORICAL / SUPERSEDED:** Этот аудит (20.11.2026, коммит `5cd5bf1`) устарел и заменён документами [`../AUDIT/`](../AUDIT/) и [`../ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](../ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md). Сохранён для истории.
+
 # NightRaid — аудит готовности к релизу
 
 Дата аудита: 2026-11-20  

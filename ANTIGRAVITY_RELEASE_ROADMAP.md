@@ -1,3 +1,6 @@
+> [!WARNING]
+> **SUPERSEDED HISTORICAL DOCUMENT:** This v1.0 roadmap has been superseded by [`ANTIGRAVITY_RELEASE_Roadmap v2.0.md`](ANTIGRAVITY_RELEASE_Roadmap%20v2.0.md), which is the authoritative project roadmap. Retained for historical reference only.
+
 # NightRaid — Release Roadmap & AI Engineering Instructions
 
 **Project:** NightRaid (Roblox)  
