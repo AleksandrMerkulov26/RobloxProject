@@ -414,12 +414,15 @@ function RoundController.StartGameLoop()
                                 local streakStat = leaderstats and leaderstats:FindFirstChild("Streak") :: IntValue?
                                 local prevStreak = streakStat and streakStat.Value or 0
 
-                                local alivePlayersCount = 0
-                                for _, p in Players:GetPlayers() do
-                                    if not (isPlayerEliminatedFn and isPlayerEliminatedFn(p)) then
-                                        alivePlayersCount += 1
+                                local alivePlayersCount = CoopLogic.CountSurvivingParticipants(
+                                    raidParticipants,
+                                    function(p: Player): boolean
+                                        return p.Parent == Players
+                                    end,
+                                    function(p: Player): boolean
+                                        return isPlayerEliminatedFn ~= nil and isPlayerEliminatedFn(p)
                                     end
-                                end
+                                )
 
                                 local bonusPercent = LootLogic.GetStreakBonusPercent(prevStreak)
                                 local breakdown = CoopLogic.CalculateExtractionReward(inv.TotalValue, bonusPercent, alivePlayersCount)

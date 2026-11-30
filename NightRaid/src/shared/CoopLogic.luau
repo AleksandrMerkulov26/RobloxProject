@@ -50,6 +50,20 @@ function CoopLogic.CalculateCoopBonusPercent(survivingCount: number): number
     return math.min((survivingCount - 1) * 15, 45)
 end
 
+function CoopLogic.CountSurvivingParticipants(
+    participants: { [any]: boolean },
+    isConnected: (player: any) -> boolean,
+    isEliminated: (player: any) -> boolean
+): number
+    local count = 0
+    for participant, isActive in pairs(participants) do
+        if isActive and isConnected(participant) and not isEliminated(participant) then
+            count += 1
+        end
+    end
+    return count
+end
+
 function CoopLogic.CalculateExtractionReward(
     baseLootValue: number,
     streakBonusPercent: number,
