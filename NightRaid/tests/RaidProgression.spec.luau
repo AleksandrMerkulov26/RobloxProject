@@ -131,6 +131,7 @@ local DataPersistenceLogic = require("../src/shared/DataPersistenceLogic")
 local CoopLogic = require("../src/shared/CoopLogic")
 local ReplayLogic = require("../src/shared/ReplayLogic")
 local HideoutDecoConfig = require("../src/shared/HideoutDecoConfig")
+local PromptValidation = require("../src/shared/PromptValidation")
 local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
@@ -842,6 +843,79 @@ for _, baseVal in ipairs(parityValues) do
     end
 end
 expect("CalculateExtractionReward matches LootLogic.ApplyStreakBonus rounding across all streaks", parityMatches, true)
+
+-- Server-side ProximityPrompt pure validation rules (NR-002).
+local function makeValidPromptCtx()
+    return {
+        IsConnected = true,
+        HasCharacter = true,
+        HasHumanoid = true,
+        IsAlive = true,
+        HasRootPart = true,
+        Phase = "LootPhase",
+        IsParticipant = true,
+        IsEliminated = false,
+        IsDowned = false,
+        Distance = 6.5,
+        MaxActivationDistance = 10,
+        TargetAvailable = true,
+        AlreadyClaimed = false,
+    }
+end
+
+expect("valid raid prompt context passes", PromptValidation.CanTriggerRaidPrompt(makeValidPromptCtx()), true)
+
+local extractionCtx = makeValidPromptCtx()
+extractionCtx.Phase = "ExtractionPhase"
+expect("valid prompt passes in ExtractionPhase", PromptValidation.CanTriggerRaidPrompt(extractionCtx), true)
+
+local lobbyCtx = makeValidPromptCtx()
+lobbyCtx.Phase = "LobbyPhase"
+expect("prompt rejected in LobbyPhase", PromptValidation.CanTriggerRaidPrompt(lobbyCtx), false)
+
+local nonParticipantCtx = makeValidPromptCtx()
+nonParticipantCtx.IsParticipant = false
+expect("non-participant rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(nonParticipantCtx), false)
+
+local eliminatedCtx = makeValidPromptCtx()
+eliminatedCtx.IsEliminated = true
+expect("eliminated player rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(eliminatedCtx), false)
+
+local downedCtx = makeValidPromptCtx()
+downedCtx.IsDowned = true
+expect("downed player rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(downedCtx), false)
+
+local deadCtx = makeValidPromptCtx()
+deadCtx.IsAlive = false
+expect("dead humanoid rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(deadCtx), false)
+
+local disconnectedCtx = makeValidPromptCtx()
+disconnectedCtx.IsConnected = false
+expect("disconnected player rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(disconnectedCtx), false)
+
+local farCtx = makeValidPromptCtx()
+farCtx.Distance = 14.1
+expect("out-of-range prompt trigger rejected (14.1 > 10 + 4)", PromptValidation.CanTriggerRaidPrompt(farCtx), false)
+
+local edgeRangeCtx = makeValidPromptCtx()
+edgeRangeCtx.Distance = 14.0
+expect("prompt trigger within tolerance accepted (14.0 <= 10 + 4)", PromptValidation.CanTriggerRaidPrompt(edgeRangeCtx), true)
+
+local nanDistCtx = makeValidPromptCtx()
+nanDistCtx.Distance = 0 / 0
+expect("NaN distance rejected", PromptValidation.CanTriggerRaidPrompt(nanDistCtx), false)
+
+local infDistCtx = makeValidPromptCtx()
+infDistCtx.Distance = math.huge
+expect("infinite distance rejected", PromptValidation.CanTriggerRaidPrompt(infDistCtx), false)
+
+local claimedCtx = makeValidPromptCtx()
+claimedCtx.AlreadyClaimed = true
+expect("already-claimed object rejected", PromptValidation.CanTriggerRaidPrompt(claimedCtx), false)
+
+local missingTargetCtx = makeValidPromptCtx()
+missingTargetCtx.TargetAvailable = false
+expect("destroyed/missing target rejected", PromptValidation.CanTriggerRaidPrompt(missingTargetCtx), false)
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then

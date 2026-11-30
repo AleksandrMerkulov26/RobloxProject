@@ -72,6 +72,10 @@ function RoundController.GetActiveNightEvent()
     return activeNightEvent
 end
 
+function RoundController.IsRaidParticipant(player: Player): boolean
+    return raidParticipants[player] == true
+end
+
 function RoundController.InitFacility()
     -- Initial setup, map will be dynamically built per raid
 end
