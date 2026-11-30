@@ -1,3 +1,6 @@
+> [!NOTE]
+> **HISTORICAL PHASE 0 SNAPSHOT (29.11.2026):** Документ отражает срез Phase 0 до PR #47–#54. Актуальной дорожной картой является [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md), а актуальные чек-листы находятся в [`RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md) и [`STUDIO_RUNTIME_TEST_GUIDE.md`](./STUDIO_RUNTIME_TEST_GUIDE.md).
+
 # 00 — Project Overview: NightRaid
 
 **Audit Date:** 2026-11-29  

@@ -1,3 +1,6 @@
+> [!NOTE]
+> **HISTORICAL / SUPERSEDED:** Этот ранний бэклог устарел и заменён задачами `NR-001`–`NR-023` в [`../ANTIGRAVITY_RELEASE_ROADMAP_V2.md`](../ANTIGRAVITY_RELEASE_ROADMAP_V2.md). Сохранён для истории.
+
 # NIGHTRAID — BACKLOG ЗАДАЧ РАЗВИТИЯ
 
 Документ составлен по результатам аудита кодовой базы (`NIGHTRAID_AUDIT.md`) в строгом соответствии с Разделом 16 `NightRaid_Improvement_Plan.txt`.
