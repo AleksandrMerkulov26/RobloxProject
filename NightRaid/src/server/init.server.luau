@@ -13,6 +13,7 @@ local PromptValidation = require(ReplicatedStorage:WaitForChild("Shared"):WaitFo
 local Remotes = require(script:WaitForChild("Remotes"))
 local DataService = require(script:WaitForChild("DataService"))
 local LootService = require(script:WaitForChild("LootService"))
+local MapBuilder = require(script:WaitForChild("MapBuilder"))
 local LoadoutService = require(script:WaitForChild("LoadoutService"))
 local UpgradeService = require(script:WaitForChild("UpgradeService"))
 local GuardAI = require(script:WaitForChild("GuardAI"))
