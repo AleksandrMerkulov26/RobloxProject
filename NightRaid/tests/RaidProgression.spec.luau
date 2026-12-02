@@ -917,6 +917,22 @@ local missingTargetCtx = makeValidPromptCtx()
 missingTargetCtx.TargetAvailable = false
 expect("destroyed/missing target rejected", PromptValidation.CanTriggerRaidPrompt(missingTargetCtx), false)
 
+local noHumanoidCtx = makeValidPromptCtx()
+noHumanoidCtx.HasHumanoid = false
+expect("missing humanoid rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(noHumanoidCtx), false)
+
+local noRootPartCtx = makeValidPromptCtx()
+noRootPartCtx.HasRootPart = false
+expect("missing root part rejected from raid prompt", PromptValidation.CanTriggerRaidPrompt(noRootPartCtx), false)
+
+local zeroMaxDistCtx = makeValidPromptCtx()
+zeroMaxDistCtx.MaxActivationDistance = 0
+expect("zero MaxActivationDistance rejected", PromptValidation.CanTriggerRaidPrompt(zeroMaxDistCtx), false)
+
+expect("negative MaxActivationDistance rejected", PromptValidation.IsWithinPromptRange(1, -5), false)
+expect("NaN MaxActivationDistance rejected", PromptValidation.IsWithinPromptRange(1, 0 / 0), false)
+expect("negative distance rejected", PromptValidation.IsWithinPromptRange(-1, 10), false)
+
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then
     error(table.concat(failures, "\n"))

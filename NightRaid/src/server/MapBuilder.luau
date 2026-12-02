@@ -13,15 +13,18 @@ local MapBuilder = {}
 local isRaidParticipantFn: ((player: Player) -> boolean)?
 local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local isPlayerDownedFn: ((player: Player) -> boolean)?
+local isPlayerEscapedFn: ((player: Player) -> boolean)?
 
 function MapBuilder.SetDependencies(deps: {
     IsRaidParticipant: ((player: Player) -> boolean)?,
     IsPlayerEliminated: ((player: Player) -> boolean)?,
     IsPlayerDowned: ((player: Player) -> boolean)?,
+    IsPlayerEscaped: ((player: Player) -> boolean)?,
 })
     isRaidParticipantFn = deps.IsRaidParticipant
     isPlayerEliminatedFn = deps.IsPlayerEliminated
     isPlayerDownedFn = deps.IsPlayerDowned
+    isPlayerEscapedFn = deps.IsPlayerEscaped
 end
 
 local function canTriggerMapPrompt(
@@ -30,6 +33,9 @@ local function canTriggerMapPrompt(
     prompt: ProximityPrompt,
     alreadyClaimed: boolean
 ): boolean
+    if isPlayerEscapedFn and isPlayerEscapedFn(player) then
+        return false
+    end
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
