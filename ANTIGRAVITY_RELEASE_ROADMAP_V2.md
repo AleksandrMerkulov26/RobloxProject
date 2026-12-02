@@ -7,7 +7,7 @@
 **Latest verified CI run:** `46499513549`  
 **CI status:** Success  
 **Automated gameplay checks:** 281 passed, 0 failed  
-**Document status:** Authoritative project roadmap (NR-001 PR #55 OPEN — awaiting review and merge)
+**Document status:** Authoritative project roadmap (NR-001 PR #55 merged on 2026-11-30)
 
 ---
 
@@ -104,7 +104,7 @@ The project must not accumulate unrelated refactoring while critical gameplay an
 
 ### NR-001 — Consolidate project documentation
 
-Status: PR #55 OPEN — awaiting review and merge (`docs/consolidated-roadmap-v2`)
+Status: COMPLETE — PR #55 merged on 2026-11-30 (`cfb1f0521e13656770c9177cec43d8db8b77b0fc`)
 
 Actions:
 
@@ -128,9 +128,9 @@ Acceptance criteria:
 
 ### NR-001 completion gate
 
-The owner reviews and merges the documentation PR.
+The owner reviewed and merged PR #55. NR-001 is complete.
 
-Antigravity must not start NR-002 before this approval.
+NR-002 may proceed according to the owner-approved execution sequence.
 
 ---
 
