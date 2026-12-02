@@ -30,9 +30,16 @@ This file records accepted decisions. Proposals are not decisions until the owne
 - **Reason:** Reduce self-review bias and unsupported completion claims.
 - **Consequence:** PRs need independent review evidence.
 
-## ADR-005 — Defer orchestrator vendor selection
+## ADR-005 — Avoid premature external orchestrator lock-in
 
-- **Status:** Proposed
-- **Decision:** Do not commit to Kilo Code, Antigravity-only orchestration or another external coordinator until a small compatibility and cost evaluation is complete.
-- **Reason:** Tool capabilities, integrations, licensing and model access can change.
-- **Consequence:** First implement repository governance and a repeatable workflow; then benchmark orchestration options.
+- **Status:** Accepted
+- **Decision:** Use native Google Antigravity orchestration for the initial pilot. Do not add Kilo Code or another external coordinator unless a measured capability gap justifies it.
+- **Reason:** Antigravity already provides custom subagents, parallel coordination and Git worktree isolation; an additional provider could add setup and API costs.
+- **Consequence:** Keep agent roles and repository policies model-agnostic. Re-evaluate alternatives only if the pilot exposes a concrete limitation.
+
+## ADR-006 — Antigravity-native NAES pilot
+
+- **Status:** Accepted for pilot
+- **Decision:** Store NightRaid-specific Antigravity subagent profiles in `.agents/agents/` and use the native Antigravity agent runtime for orchestration.
+- **Reason:** The native runtime supports repository-scoped roles, background subagents, isolated worktrees and multi-agent modes while reusing the existing Google account entitlement.
+- **Consequence:** Start with a small role set and `/swarm` for parallel, independent work. Use `/teamwork` only for genuinely multi-milestone efforts. Do not hard-code a model tier or replace the canonical release roadmap. Reassess after a real end-to-end pilot.
