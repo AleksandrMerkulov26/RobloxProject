@@ -4,9 +4,78 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Locale"))
 local MapConfigs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapConfigs"))
+local PromptValidation = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PromptValidation"))
+local Remotes = require(script.Parent:WaitForChild("Remotes"))
 type MapConfig = MapConfigs.MapConfig
 
 local MapBuilder = {}
+
+local isRaidParticipantFn: ((player: Player) -> boolean)?
+local isPlayerEliminatedFn: ((player: Player) -> boolean)?
+local isPlayerDownedFn: ((player: Player) -> boolean)?
+local isPlayerEscapedFn: ((player: Player) -> boolean)?
+
+function MapBuilder.SetDependencies(deps: {
+    IsRaidParticipant: ((player: Player) -> boolean)?,
+    IsPlayerEliminated: ((player: Player) -> boolean)?,
+    IsPlayerDowned: ((player: Player) -> boolean)?,
+    IsPlayerEscaped: ((player: Player) -> boolean)?,
+})
+    isRaidParticipantFn = deps.IsRaidParticipant
+    isPlayerEliminatedFn = deps.IsPlayerEliminated
+    isPlayerDownedFn = deps.IsPlayerDowned
+    isPlayerEscapedFn = deps.IsPlayerEscaped
+end
+
+local function canTriggerMapPrompt(
+    player: Player,
+    targetPart: BasePart,
+    prompt: ProximityPrompt,
+    alreadyClaimed: boolean
+): boolean
+    -- Security dependencies are mandatory: never allow an interaction when
+    -- participant/state validation has not been wired by the server bootstrap.
+    if not isRaidParticipantFn or not isPlayerEliminatedFn or not isPlayerDownedFn or not isPlayerEscapedFn then
+        return false
+    end
+    if isPlayerEscapedFn(player) then
+        return false
+    end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+    local distance = math.huge
+    if hrp and targetPart.Parent then
+        local localPos = targetPart.CFrame:PointToObjectSpace(hrp.Position)
+        local halfSize = targetPart.Size * 0.5
+        local clamped = Vector3.new(
+            math.clamp(localPos.X, -halfSize.X, halfSize.X),
+            math.clamp(localPos.Y, -halfSize.Y, halfSize.Y),
+            math.clamp(localPos.Z, -halfSize.Z, halfSize.Z)
+        )
+        distance = (localPos - clamped).Magnitude
+    end
+
+    local isParticipant = isRaidParticipantFn(player)
+    local isElim = isPlayerEliminatedFn(player)
+    local isDowned = isPlayerDownedFn(player)
+
+    return PromptValidation.CanTriggerRaidPrompt({
+        IsConnected = player.Parent == Players,
+        HasCharacter = character ~= nil,
+        HasHumanoid = humanoid ~= nil,
+        IsAlive = humanoid ~= nil and humanoid.Health > 0,
+        HasRootPart = hrp ~= nil,
+        Phase = Remotes.CurrentPhase.Value,
+        IsParticipant = isParticipant,
+        IsEliminated = isElim,
+        IsDowned = isDowned,
+        Distance = distance,
+        MaxActivationDistance = prompt.MaxActivationDistance,
+        TargetAvailable = targetPart.Parent ~= nil,
+        AlreadyClaimed = alreadyClaimed,
+    })
+end
 
 local weaponsContainer = workspace:FindFirstChild("GroundWeapons") :: Folder?
 if not weaponsContainer then
@@ -286,8 +355,10 @@ function MapBuilder.BuildMap(
     doorPrompt.RequiresLineOfSight = false
     doorPrompt.Parent = vaultDoor
 
+    local isVaultUnlocked = false
     doorPrompt.Triggered:Connect(function(player: Player)
-        if player:GetAttribute("Eliminated") == true or player:GetAttribute("IsDowned") == true then return end
+        if not canTriggerMapPrompt(player, vaultDoor, doorPrompt, isVaultUnlocked) then return end
+
         local character = player.Character
         local hasKeycard = character and character:FindFirstChild("Keycard") ~= nil
             or (player:FindFirstChild("Backpack") and (player:FindFirstChild("Backpack") :: Backpack):FindFirstChild("Keycard") ~= nil)
@@ -305,6 +376,8 @@ function MapBuilder.BuildMap(
         if onVaultUnlocked then
             onVaultUnlocked(vaultDoor.Position, player, hasKeycard)
         end
+        -- Mark the target consumed only after the unlock operation completed.
+        isVaultUnlocked = true
     end)
 
     for _, vLootPos in ipairs(mapConfig.Vault.LootPositions) do
@@ -349,8 +422,7 @@ function MapBuilder.SpawnKeycard(spawnPositions: { Vector3 })
 
     local isCardClaimed = false
     prompt.Triggered:Connect(function(player: Player)
-        if isCardClaimed then return end
-        if player:GetAttribute("Eliminated") == true or player:GetAttribute("IsDowned") == true then return end
+        if not canTriggerMapPrompt(player, cardPart, prompt, isCardClaimed) then return end
         local backpack = player:FindFirstChild("Backpack")
         if not backpack then return end
 
@@ -453,8 +525,7 @@ function MapBuilder.SpawnGroundWeapons(spawnPositions: { Vector3 })
 
         local isWeaponClaimed = false
         prompt.Triggered:Connect(function(player: Player)
-            if isWeaponClaimed then return end
-            if player:GetAttribute("Eliminated") == true or player:GetAttribute("IsDowned") == true then return end
+            if not canTriggerMapPrompt(player, weaponPart, prompt, isWeaponClaimed) then return end
             local backpack = player:FindFirstChild("Backpack")
             if not backpack then return end
 

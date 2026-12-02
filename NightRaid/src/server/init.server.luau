@@ -8,10 +8,12 @@ local LootLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local RaidProgression = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidProgression"))
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
 local HideoutDecoConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HideoutDecoConfig"))
+local PromptValidation = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PromptValidation"))
 
 local Remotes = require(script:WaitForChild("Remotes"))
 local DataService = require(script:WaitForChild("DataService"))
 local LootService = require(script:WaitForChild("LootService"))
+local MapBuilder = require(script:WaitForChild("MapBuilder"))
 local LoadoutService = require(script:WaitForChild("LoadoutService"))
 local UpgradeService = require(script:WaitForChild("UpgradeService"))
 local GuardAI = require(script:WaitForChild("GuardAI"))
@@ -93,6 +95,32 @@ local function isPlayerEliminated(player: Player): boolean
     return eliminatedPlayers[player] == true
 end
 
+local function isPlayerEscaped(player: Player): boolean
+    local inv = LootService.GetInventory(player)
+    return inv ~= nil and inv.Escaped == true
+end
+
+local function canTriggerHideoutPrompt(owner: Player, triggeringPlayer: Player, prompt: ProximityPrompt): boolean
+    if triggeringPlayer ~= owner then
+        return false
+    end
+    if owner.Parent ~= Players then
+        return false
+    end
+    local char = owner.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if not hrp or not hum or hum.Health <= 0 then
+        return false
+    end
+    local promptParent = prompt.Parent
+    if not promptParent or not promptParent:IsA("BasePart") then
+        return false
+    end
+    local distance = (hrp.Position - promptParent.Position).Magnitude
+    return PromptValidation.IsWithinPromptRange(distance, prompt.MaxActivationDistance)
+end
+
 local function getEffectiveMaxWeight(player: Player): number
     local loadout = LoadoutService.GetActiveLoadout(player)
     local upg = DataService.GetUpgrades(player)
@@ -110,6 +138,14 @@ LootService.SetDependencies({
     GetActiveLoadout = function(player: Player) return LoadoutService.GetActiveLoadout(player) end,
     IsPlayerEliminated = isPlayerEliminated,
     IsPlayerDowned = function(player: Player) return CoopService.IsDowned(player) end,
+    IsRaidParticipant = RoundController.IsRaidParticipant,
+})
+
+MapBuilder.SetDependencies({
+    IsRaidParticipant = RoundController.IsRaidParticipant,
+    IsPlayerEliminated = isPlayerEliminated,
+    IsPlayerDowned = function(player: Player) return CoopService.IsDowned(player) end,
+    IsPlayerEscaped = isPlayerEscaped,
 })
 
 local applyPlayerDamageFn: ((humanoid: Humanoid, damage: number) -> ())?
@@ -233,6 +269,8 @@ CoopService.SetDependencies({
             )
         end
     end,
+    IsRaidParticipant = RoundController.IsRaidParticipant,
+    IsPlayerEscaped = isPlayerEscaped,
 })
 
 -- Единственная точка обработки урона от NPC по игрокам.
@@ -292,14 +330,14 @@ local function InitPlayer(player: Player)
     }
 
     dealerPrompt.Triggered:Connect(function(triggeringPlayer: Player)
-        if triggeringPlayer ~= player then return end
+        if not canTriggerHideoutPrompt(player, triggeringPlayer, dealerPrompt) then return end
         local upg = DataService.GetUpgrades(player)
         Remotes.UpgradesUpdated:FireClient(player, upg, true)
     end)
 
     for stationName, stationPrompt in stationPrompts :: { [string]: ProximityPrompt } do
         stationPrompt.Triggered:Connect(function(triggeringPlayer: Player)
-            if triggeringPlayer ~= player then return end
+            if not canTriggerHideoutPrompt(player, triggeringPlayer, stationPrompt) then return end
             Remotes.OpenHideoutStation:FireClient(player, stationName)
         end)
     end

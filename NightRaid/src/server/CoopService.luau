@@ -16,17 +16,23 @@ local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local onPlayerFullyDiedFn: ((player: Player) -> ())?
 local getPlayerRoleFn: ((player: Player) -> string)?
 local restorePlayerSpeedFn: ((player: Player) -> ())?
+local isRaidParticipantFn: ((player: Player) -> boolean)?
+local isPlayerEscapedFn: ((player: Player) -> boolean)?
 
 function CoopService.SetDependencies(deps: {
     IsPlayerEliminated: (player: Player) -> boolean,
     OnPlayerFullyDied: (player: Player) -> (),
     GetPlayerRole: (player: Player) -> string,
     RestorePlayerSpeed: ((player: Player) -> ())?,
+    IsRaidParticipant: (player: Player) -> boolean,
+    IsPlayerEscaped: (player: Player) -> boolean,
 })
     isPlayerEliminatedFn = deps.IsPlayerEliminated
     onPlayerFullyDiedFn = deps.OnPlayerFullyDied
     getPlayerRoleFn = deps.GetPlayerRole
     restorePlayerSpeedFn = deps.RestorePlayerSpeed
+    isRaidParticipantFn = deps.IsRaidParticipant
+    isPlayerEscapedFn = deps.IsPlayerEscaped
 end
 
 function CoopService.IsDowned(player: Player): boolean
@@ -187,7 +193,11 @@ function CoopService.RevivePlayer(downedPlayer: Player, rescuer: Player): boolea
 
     local phase = Remotes.CurrentPhase.Value
     if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return false end
-    if isPlayerEliminatedFn and (isPlayerEliminatedFn(downedPlayer) or isPlayerEliminatedFn(rescuer)) then return false end
+    -- Revive is security-sensitive: missing roster/escape/elimination checks reject it.
+    if not isRaidParticipantFn or not isPlayerEscapedFn or not isPlayerEliminatedFn then return false end
+    if not isRaidParticipantFn(rescuer) or not isRaidParticipantFn(downedPlayer) then return false end
+    if isPlayerEscapedFn(rescuer) or isPlayerEscapedFn(downedPlayer) then return false end
+    if isPlayerEliminatedFn(downedPlayer) or isPlayerEliminatedFn(rescuer) then return false end
     if CoopService.IsDowned(rescuer) then return false end
 
     local data = downedPlayers[downedPlayer]
