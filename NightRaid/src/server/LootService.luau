@@ -129,6 +129,11 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
     local isClaimed = false
 
     prompt.Triggered:Connect(function(player: Player)
+        -- Missing security dependencies must reject the interaction (fail closed).
+        if not isRaidParticipantFn or not isPlayerEliminatedFn or not isPlayerDownedFn then
+            return
+        end
+
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -144,9 +149,9 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
             distance = (localPos - clamped).Magnitude
         end
 
-        local isParticipant = if isRaidParticipantFn then isRaidParticipantFn(player) else true
-        local isElim = isPlayerEliminatedFn ~= nil and isPlayerEliminatedFn(player)
-        local isDowned = isPlayerDownedFn ~= nil and isPlayerDownedFn(player)
+        local isParticipant = isRaidParticipantFn(player)
+        local isElim = isPlayerEliminatedFn(player)
+        local isDowned = isPlayerDownedFn(player)
 
         if not PromptValidation.CanTriggerRaidPrompt({
             IsConnected = player.Parent == _Players,
