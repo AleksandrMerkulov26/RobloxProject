@@ -1,6 +1,6 @@
 # NAES — NightRaid AI Engineering System
 
-**Status:** Proposed architecture, pending owner approval  
+**Status:** Proposed architecture, pending owner approval    
 **Scope:** Development workflow and repository governance; does not change game runtime architecture.
 
 ## Mission
@@ -63,7 +63,7 @@ If sources conflict, stop and report the discrepancy; do not invent a reconcilia
 
 ## Initial implementation strategy
 
-Start with repository-native governance and GitHub Actions. Add an external multi-agent orchestrator only after the workflow is repeatable manually and its permissions are understood. Do not introduce Kilo Code or another coordinator as a dependency until a compatibility spike proves its actual capabilities, licensing and cost.
+Use repository-native governance together with the native Google Antigravity agent runtime. Keep role definitions under `.agents/agents/`, use isolated Git worktrees for parallel writers, and retain GitHub branches/PRs/CI as the durable evidence trail. Begin with a small pilot using subagents and `/swarm`; introduce no external orchestrator or additional paid API provider unless the pilot demonstrates a concrete unmet requirement.
 
 ## Success measures
 
