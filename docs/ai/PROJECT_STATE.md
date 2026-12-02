@@ -31,12 +31,13 @@
 - Its head at refresh is `550d9d1b970c08c873fe2e21e9795237c4bc0554`; its base was behind current `main`.
 - The PR contains revive server-validation changes and death-lifecycle changes, plus temporary `[DeathDebug]` logging in `init.server.luau`.
 - Do not assume PR #27 is ready to merge. Triage its diff, debug logging, current relevance and overlap with roadmap NR-002 before touching the same systems.
-- No other open PR was confirmed in the inspected repository response.
+- PR #57 is the current NAES configuration PR; PR #27 is the separate legacy gameplay draft described above.
 
 ## NAES implementation
 
 - NAES foundation PR #56 is merged.
 - Current implementation branch: `ai/antigravity-naes-agents`.
+- PR #57 (Antigravity-native NAES agents) is OPEN for owner review.
 - This branch adds Antigravity-native role profiles under `.agents/agents/` and `docs/ai/ANTIGRAVITY_OPERATING_GUIDE.md`.
 - Selected orchestration pilot: native Google Antigravity; no external orchestrator or additional paid API provider is introduced.
 - No Roblox runtime code is intended to change in this work.
