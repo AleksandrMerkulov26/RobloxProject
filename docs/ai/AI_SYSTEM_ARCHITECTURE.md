@@ -1,6 +1,6 @@
 # NAES — NightRaid AI Engineering System
 
-**Status:** Proposed architecture, pending owner approval  \
+**Status:** Proposed architecture, pending owner approval    
 **Scope:** Development workflow and repository governance; does not change game runtime architecture.
 
 ## Mission
