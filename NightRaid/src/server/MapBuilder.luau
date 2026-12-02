@@ -33,7 +33,12 @@ local function canTriggerMapPrompt(
     prompt: ProximityPrompt,
     alreadyClaimed: boolean
 ): boolean
-    if isPlayerEscapedFn and isPlayerEscapedFn(player) then
+    -- Security dependencies are mandatory: never allow an interaction when
+    -- participant/state validation has not been wired by the server bootstrap.
+    if not isRaidParticipantFn or not isPlayerEliminatedFn or not isPlayerDownedFn or not isPlayerEscapedFn then
+        return false
+    end
+    if isPlayerEscapedFn(player) then
         return false
     end
     local character = player.Character
@@ -51,9 +56,9 @@ local function canTriggerMapPrompt(
         distance = (localPos - clamped).Magnitude
     end
 
-    local isParticipant = if isRaidParticipantFn then isRaidParticipantFn(player) else true
-    local isElim = if isPlayerEliminatedFn then isPlayerEliminatedFn(player) else (player:GetAttribute("Eliminated") == true)
-    local isDowned = if isPlayerDownedFn then isPlayerDownedFn(player) else (player:GetAttribute("IsDowned") == true)
+    local isParticipant = isRaidParticipantFn(player)
+    local isElim = isPlayerEliminatedFn(player)
+    local isDowned = isPlayerDownedFn(player)
 
     return PromptValidation.CanTriggerRaidPrompt({
         IsConnected = player.Parent == Players,
@@ -354,7 +359,6 @@ function MapBuilder.BuildMap(
     doorPrompt.Triggered:Connect(function(player: Player)
         if not canTriggerMapPrompt(player, vaultDoor, doorPrompt, isVaultUnlocked) then return end
 
-        isVaultUnlocked = true
         local character = player.Character
         local hasKeycard = character and character:FindFirstChild("Keycard") ~= nil
             or (player:FindFirstChild("Backpack") and (player:FindFirstChild("Backpack") :: Backpack):FindFirstChild("Keycard") ~= nil)
@@ -372,6 +376,8 @@ function MapBuilder.BuildMap(
         if onVaultUnlocked then
             onVaultUnlocked(vaultDoor.Position, player, hasKeycard)
         end
+        -- Mark the target consumed only after the unlock operation completed.
+        isVaultUnlocked = true
     end)
 
     for _, vLootPos in ipairs(mapConfig.Vault.LootPositions) do
