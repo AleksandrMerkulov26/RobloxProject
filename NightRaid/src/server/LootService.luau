@@ -87,6 +87,7 @@ function LootService.RemovePlayer(player: Player)
 end
 
 function LootService.ResetForRound(player: Player)
+    dropCooldowns[player] = nil
     local inv = playerInventories[player]
     if inv then
         handledDeaths[player] = nil
