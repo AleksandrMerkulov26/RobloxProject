@@ -101,12 +101,30 @@ if not objectivesContainer then
     objectivesContainer = folder
 end
 
+function MapBuilder.ClearMap()
+    local oldFacility = workspace:FindFirstChild("HeistFacility")
+    if oldFacility then
+        oldFacility:Destroy()
+    end
+end
+
+function MapBuilder.ClearObjectives()
+    if objectivesContainer then
+        objectivesContainer:ClearAllChildren()
+    end
+end
+
+function MapBuilder.ClearHazards()
+    if hazardsContainer then
+        hazardsContainer:ClearAllChildren()
+    end
+end
+
 function MapBuilder.BuildMap(
     mapConfig: MapConfig,
     onVaultUnlocked: (doorPosition: Vector3, player: Player, withKeycard: boolean) -> ()
 ): { Vector3 }
-    local oldFacility = workspace:FindFirstChild("HeistFacility")
-    if oldFacility then oldFacility:Destroy() end
+    MapBuilder.ClearMap()
 
     local facility = Instance.new("Folder")
     facility.Name = "HeistFacility"
@@ -496,6 +514,13 @@ function MapBuilder.ClearGroundWeapons()
     if weaponsContainer then
         weaponsContainer:ClearAllChildren()
     end
+end
+
+function MapBuilder.ClearAll()
+    MapBuilder.ClearMap()
+    MapBuilder.ClearGroundWeapons()
+    MapBuilder.ClearHazards()
+    MapBuilder.ClearObjectives()
 end
 
 function MapBuilder.SpawnGroundWeapons(spawnPositions: { Vector3 })

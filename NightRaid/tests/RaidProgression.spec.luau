@@ -132,6 +132,7 @@ local CoopLogic = require("../src/shared/CoopLogic")
 local ReplayLogic = require("../src/shared/ReplayLogic")
 local HideoutDecoConfig = require("../src/shared/HideoutDecoConfig")
 local PromptValidation = require("../src/shared/PromptValidation")
+local RaidCleanupPolicy = require("../src/shared/RaidCleanupPolicy")
 local RealLocale = nativeRequire("../src/shared/Locale")
 
 local total = 0
@@ -932,6 +933,96 @@ expect("zero MaxActivationDistance rejected", PromptValidation.CanTriggerRaidPro
 expect("negative MaxActivationDistance rejected", PromptValidation.IsWithinPromptRange(1, -5), false)
 expect("NaN MaxActivationDistance rejected", PromptValidation.IsWithinPromptRange(1, 0 / 0), false)
 expect("negative distance rejected", PromptValidation.IsWithinPromptRange(-1, 10), false)
+
+-- RaidCleanupPolicy: raid-only tools, event triggers, world targets, and protected progression keys.
+expect("Keycard is raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool("Keycard"), true)
+expect("Taser is raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool("Taser"), true)
+expect("nil is not raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool(nil), false)
+expect("empty string is not raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool(""), false)
+expect("CustomLobbyTool is not raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool("CustomLobbyTool"), false)
+expect("numeric tool name is not raid-only tool", RaidCleanupPolicy.IsRaidOnlyTool(123), false)
+
+local raidTools = RaidCleanupPolicy.GetRaidOnlyToolNames()
+expect("GetRaidOnlyToolNames returns 2 tools", #raidTools, 2)
+table.insert(raidTools, "InjectedTool")
+expect("GetRaidOnlyToolNames returns shallow copy", #RaidCleanupPolicy.GetRaidOnlyToolNames(), 2)
+
+local mixedTools = { "Keycard", "Flashlight", "Taser", "GrappleHook" }
+local filtered1 = RaidCleanupPolicy.FilterPreservedToolNames(mixedTools)
+expect("FilterPreservedToolNames strips raid tools (count)", #filtered1, 2)
+expect("FilterPreservedToolNames preserves Flashlight", filtered1[1], "Flashlight")
+expect("FilterPreservedToolNames preserves GrappleHook", filtered1[2], "GrappleHook")
+
+local filtered2 = RaidCleanupPolicy.FilterPreservedToolNames(filtered1)
+expect("FilterPreservedToolNames is idempotent (count)", #filtered2, 2)
+expect("FilterPreservedToolNames idempotent first item", filtered2[1], "Flashlight")
+expect("FilterPreservedToolNames idempotent second item", filtered2[2], "GrappleHook")
+
+local allTriggers = {
+    "PlayerEliminated",
+    "PlayerExtracted",
+    "PlayerDisconnected",
+    "RoundEnded",
+    "RoundStarting",
+}
+for _, trigger in ipairs(allTriggers) do
+    expect("ShouldCleanupPlayerOnEvent true for " .. trigger, RaidCleanupPolicy.ShouldCleanupPlayerOnEvent(trigger), true)
+end
+expect("ShouldCleanupPlayerOnEvent false for unknown event", RaidCleanupPolicy.ShouldCleanupPlayerOnEvent("UnknownEvent"), false)
+expect("ShouldCleanupPlayerOnEvent false for nil", RaidCleanupPolicy.ShouldCleanupPlayerOnEvent(nil), false)
+expect("ShouldCleanupPlayerOnEvent false for empty string", RaidCleanupPolicy.ShouldCleanupPlayerOnEvent(""), false)
+
+expect("ShouldCleanupWorldOnEvent true for RoundEnded", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("RoundEnded"), true)
+expect("ShouldCleanupWorldOnEvent true for RoundStarting", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("RoundStarting"), true)
+expect("ShouldCleanupWorldOnEvent false for PlayerEliminated", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("PlayerEliminated"), false)
+expect("ShouldCleanupWorldOnEvent false for PlayerExtracted", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("PlayerExtracted"), false)
+expect("ShouldCleanupWorldOnEvent false for PlayerDisconnected", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("PlayerDisconnected"), false)
+expect("ShouldCleanupWorldOnEvent false for unknown", RaidCleanupPolicy.ShouldCleanupWorldOnEvent("LobbyIdle"), false)
+expect("ShouldCleanupWorldOnEvent false for nil", RaidCleanupPolicy.ShouldCleanupWorldOnEvent(nil), false)
+
+local worldTargets = RaidCleanupPolicy.GetRoundEndWorldTargets()
+expect("GetRoundEndWorldTargets has 9 targets", #worldTargets, 9)
+local expectedWorldTargets = {
+    "HeistFacility",
+    "GroundWeapons",
+    "Hazards",
+    "Objectives",
+    "LootItems",
+    "SecurityEntities",
+    "ExtractionZone",
+    "Smokes",
+    "GuardNPC",
+}
+local worldTargetSet = {}
+for _, target in ipairs(worldTargets) do
+    worldTargetSet[target] = true
+end
+for _, expectedTarget in ipairs(expectedWorldTargets) do
+    expect("GetRoundEndWorldTargets includes " .. expectedTarget, worldTargetSet[expectedTarget] == true, true)
+end
+
+local protectedKeys = {
+    "DataService",
+    "OwnedLoadouts",
+    "Upgrades",
+    "Cosmetics",
+    "Trophies",
+    "Contracts",
+    "HideoutDecos",
+    "leaderstats",
+}
+for _, key in ipairs(protectedKeys) do
+    expect("IsProtectedProgressionKey true for " .. key, RaidCleanupPolicy.IsProtectedProgressionKey(key), true)
+end
+expect("IsProtectedProgressionKey false for nil", RaidCleanupPolicy.IsProtectedProgressionKey(nil), false)
+expect("IsProtectedProgressionKey false for HeistFacility", RaidCleanupPolicy.IsProtectedProgressionKey("HeistFacility"), false)
+
+for _, target in ipairs(worldTargets) do
+    expect("world target not protected progression key: " .. target, RaidCleanupPolicy.IsProtectedProgressionKey(target), false)
+end
+for _, toolName in ipairs(RaidCleanupPolicy.GetRaidOnlyToolNames()) do
+    expect("raid tool not protected progression key: " .. toolName, RaidCleanupPolicy.IsProtectedProgressionKey(toolName), false)
+end
 
 print(string.format("Gameplay unit tests: %d checks, %d failures.", total, #failures))
 if #failures > 0 then

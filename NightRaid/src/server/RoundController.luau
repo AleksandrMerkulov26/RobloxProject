@@ -23,12 +23,14 @@ local ReplayService = require(script.Parent:WaitForChild("ReplayService"))
 local LearningGuardService = require(script.Parent:WaitForChild("LearningGuardService"))
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
 local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
+local RaidCleanup = require(script.Parent:WaitForChild("RaidCleanup"))
 
 local RoundController = {}
 type MapConfig = MapConfigs.MapConfig
 
 local currentMapConfig: MapConfig = MapConfigs.Get("Warehouse")
 local roundVaultUnlocked: boolean = false
+local raidEpoch: number = 0
 
 -- Lighting defaults
 local BASE_AMBIENT = Color3.fromRGB(30, 32, 38)
@@ -107,6 +109,8 @@ local function SetFacilityLampsEnabled(enabled: boolean)
 end
 
 local function BuildRaidMap(mapConfig: MapConfig)
+    raidEpoch += 1
+    local expectedEpoch = raidEpoch
     currentMapConfig = mapConfig
     roundVaultUnlocked = false
     activeLootPositions = MapBuilder.BuildMap(mapConfig, function(doorPosition: Vector3, player: Player, withKeycard: boolean)
@@ -127,6 +131,9 @@ local function BuildRaidMap(mapConfig: MapConfig)
                 Remotes.InventoryUpdated:FireClient(player, inv, { Key = "AlarmSafe" })
             end
             task.delay(30, function()
+                if raidEpoch ~= expectedEpoch then
+                    return
+                end
                 local curPhase = Remotes.CurrentPhase.Value
                 if curPhase == "LootPhase" or curPhase == "ExtractionPhase" then
                     GuardAI.SpawnPatrolDog(doorPosition + Vector3.new(0, 0, 20))
@@ -260,6 +267,7 @@ function RoundController.StartGameLoop()
             end
 
             local selectedMap = MapConfigs.PickRandom()
+            RaidCleanup.CleanupWorld()
             BuildRaidMap(selectedMap)
 
             for player, _ in raidParticipants do
@@ -275,9 +283,6 @@ function RoundController.StartGameLoop()
                     raidParticipants[player] = nil
                 end
             end
-
-            LootService.ClearWorldLoot()
-            MapBuilder.ClearGroundWeapons()
 
             local nightEvent = NightEvents.Pick(math.random())
             for _, pos in activeLootPositions do
@@ -553,6 +558,7 @@ function RoundController.StartGameLoop()
                                 Remotes.ShowRaidSummary:FireClient(player, true, payout, #inv.Items, totalCash, summaryBreakdown)
                                 local currentLoadout = LoadoutService.GetActiveLoadout(player)
                                 AnalyticsService.OnPlayerEscaped(player, payout, #inv.Items, currentLoadout.Id)
+                                RaidCleanup.CleanupPlayerForExtraction(player, currentLoadout.WalkSpeed)
                                 if player.Character and getHideoutSpawnFn then
                                     player.Character:PivotTo(getHideoutSpawnFn(player))
                                 end
@@ -584,9 +590,14 @@ function RoundController.StartGameLoop()
             end
 
             -- Завершение раунда: очистка временного состояния эвакуации и нокаута, сброс серии
+            raidEpoch += 1
             extractingPlayers = {}
+            activeLootPositions = {}
+            roundVaultUnlocked = false
             for _, player in Players:GetPlayers() do
                 CoopService.ClearDowned(player)
+                RaidCleanup.StripPlayerRaidTools(player)
+                player:SetAttribute("IsCrouched", false)
             end
 
             local escapedCount = 0
@@ -629,9 +640,8 @@ function RoundController.StartGameLoop()
             ReplayService.StopRecording()
             LearningGuardService.OnRaidFinished()
 
-            if zone then zone:Destroy() end
-            ClearNightEvent()
-            GuardAI.ClearAllEntities()
+            RaidCleanup.CleanupWorld(ClearNightEvent)
+            zone = nil
         end
     end)
 end
