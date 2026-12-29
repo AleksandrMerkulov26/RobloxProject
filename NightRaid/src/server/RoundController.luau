@@ -115,6 +115,23 @@ local function SetFacilityLampsEnabled(enabled: boolean)
     end
 end
 
+-- A configured point may be covered by another container in a stack.
+-- Keep the loot count and random offset. Move blocked drops above the
+-- intersecting part, avoiding other drops in the same column.
+local function clearLootPosition(position: Vector3, params: OverlapParams): Vector3
+    local candidate = position
+    for _ = 1, 8 do
+        local blockers = workspace:GetPartBoundsInBox(CFrame.new(candidate), Vector3.new(1.5, 1.5, 1.5), params)
+        if #blockers == 0 then return candidate end
+        local top = candidate.Y
+        for _, part in blockers do
+            top = math.max(top, part.Position.Y + part.Size.Y / 2)
+        end
+        candidate = Vector3.new(position.X, top + 0.85, position.Z)
+    end
+    return candidate
+end
+
 local function BuildRaidMap(mapConfig: MapConfig)
     raidEpoch += 1
     local expectedEpoch = raidEpoch
@@ -327,15 +344,20 @@ function RoundController.StartGameLoop()
             end
 
             local nightEvent = NightEvents.Pick(math.random())
+            local lootParams = OverlapParams.new()
+            lootParams.FilterType = Enum.RaycastFilterType.Include
+            lootParams.FilterDescendantsInstances = {workspace.HeistFacility, workspace.LootItems}
+            lootParams.RespectCanCollide = true
             for _, pos in activeLootPositions do
                 local baseItem = Config.LootTable[math.random(1, #Config.LootTable)]
                 local item = NightEvents.ScaleLootValue(baseItem, nightEvent.LootValueMultiplier)
-                LootService.SpawnLootItem(item, pos + Vector3.new(math.random(-3, 3), 0, math.random(-3, 3)))
+                local offset = Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))
+                LootService.SpawnLootItem(item, clearLootPosition(pos + offset, lootParams))
             end
 
             if nightEvent.JackpotLoot then
                 local vaultLootPos = selectedMap.Vault.LootPositions[1] or Vector3.new(0, 1.5, 0)
-                LootService.SpawnLootItem(nightEvent.JackpotLoot :: any, vaultLootPos)
+                LootService.SpawnLootItem(nightEvent.JackpotLoot :: any, clearLootPosition(vaultLootPos, lootParams))
             end
 
             MapBuilder.SpawnKeycard(selectedMap.KeycardSpawns)

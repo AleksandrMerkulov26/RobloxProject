@@ -121,6 +121,10 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
     local itemName = lootData.NameKey and Locale.Get(lootData.NameKey) or lootData.Name
     prompt.ActionText = Locale.Get("TakePrompt")
     prompt.ObjectText = string.format("%s ($%d | %.1f kg)", itemName, lootData.Value, lootData.Weight)
+    prompt:SetAttribute("ActionKey", "TakePrompt")
+    prompt:SetAttribute("ObjectKey", lootData.NameKey)
+    prompt:SetAttribute("LootValue", lootData.Value)
+    prompt:SetAttribute("LootWeight", lootData.Weight)
     prompt.KeyboardKeyCode = Enum.KeyCode.E
     prompt.HoldDuration = 0.2
     prompt.MaxActivationDistance = 10

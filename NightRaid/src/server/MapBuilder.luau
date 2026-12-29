@@ -159,12 +159,15 @@ function MapBuilder.BuildMap(
     local floorTileSize = 40
     local halfX = math.floor(mapConfig.FloorSize.X / 2)
     local halfZ = math.floor(mapConfig.FloorSize.Z / 2)
-    for x = -halfX + 20, halfX - 20, floorTileSize do
-        for z = -halfZ + 20, halfZ - 20, floorTileSize do
-            local tileColor = if ((x + z) / floorTileSize) % 2 == 0
+    -- Keep partial tiles at the positive edges of Archive and Docks.
+    for x = -halfX, halfX - 1, floorTileSize do
+        local width = math.min(floorTileSize, halfX - x)
+        for z = -halfZ, halfZ - 1, floorTileSize do
+            local depth = math.min(floorTileSize, halfZ - z)
+            local tileColor = if ((x + z + floorTileSize) / floorTileSize) % 2 == 0
                 then Color3.fromRGB(32, 34, 38)
                 else Color3.fromRGB(28, 30, 34)
-            createPart("FloorTile", Vector3.new(floorTileSize, 10, floorTileSize), Vector3.new(x, -5, z), tileColor, Enum.Material.Concrete)
+            createPart("FloorTile", Vector3.new(width, 10, depth), Vector3.new(x + width / 2, -5, z + depth / 2), tileColor, Enum.Material.Concrete)
         end
     end
 
@@ -367,6 +370,8 @@ function MapBuilder.BuildMap(
     local doorPrompt = Instance.new("ProximityPrompt")
     doorPrompt.ActionText = Locale.Get("HackVaultPrompt")
     doorPrompt.ObjectText = Locale.Get("VaultDoorName")
+    doorPrompt:SetAttribute("ActionKey", "HackVaultPrompt")
+    doorPrompt:SetAttribute("ObjectKey", "VaultDoorName")
     doorPrompt.KeyboardKeyCode = Enum.KeyCode.E
     doorPrompt.HoldDuration = 2.0
     doorPrompt.MaxActivationDistance = 9
@@ -431,7 +436,9 @@ function MapBuilder.SpawnKeycard(spawnPositions: { Vector3 })
 
     local prompt = Instance.new("ProximityPrompt")
     prompt.ActionText = Locale.Get("TakePrompt")
-    prompt.ObjectText = Locale.Get("KeycardName")
+    prompt.ObjectText = Locale.Get("KeycardItemName")
+    prompt:SetAttribute("ActionKey", "TakePrompt")
+    prompt:SetAttribute("ObjectKey", "KeycardItemName")
     prompt.KeyboardKeyCode = Enum.KeyCode.E
     prompt.HoldDuration = 0.5
     prompt.MaxActivationDistance = 8
@@ -544,6 +551,8 @@ function MapBuilder.SpawnGroundWeapons(spawnPositions: { Vector3 })
         local prompt = Instance.new("ProximityPrompt")
         prompt.ActionText = Locale.Get("TakePrompt")
         prompt.ObjectText = Locale.Get("TaserPickupName")
+        prompt:SetAttribute("ActionKey", "TakePrompt")
+        prompt:SetAttribute("ObjectKey", "TaserPickupName")
         prompt.KeyboardKeyCode = Enum.KeyCode.E
         prompt.HoldDuration = 0.5
         prompt.MaxActivationDistance = 8
