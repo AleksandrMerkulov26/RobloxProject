@@ -34,6 +34,7 @@ RoundController.InitFacility()
 -- Убежища и элиминации
 local playerHideouts: { [Player]: { Model: Model, SpawnCFrame: CFrame, Data: any } } = {}
 local playerHideoutSlots: { [Player]: number } = {}
+local departingPosition: { [Player]: Vector3 } = {}
 local hideoutSlotOwners: { [number]: Player? } = {}
 local eliminatedPlayers: { [Player]: boolean } = {}
 -- Character instances are short-lived; weak keys avoid retaining every respawn forever.
@@ -367,7 +368,14 @@ local function InitPlayer(player: Player)
     Remotes.ContractsUpdated:FireClient(player, DataService.GetContracts(player))
     Remotes.HideoutDecoUpdated:FireClient(player, DataService.GetHideoutDecos(player))
 
+    -- CharacterRemoving can run before PlayerRemoving on disconnect.
+    player.CharacterRemoving:Connect(function(char)
+        if player.Parent == Players then
+            departingPosition[player] = char:GetPivot().Position
+        end
+    end)
     player.CharacterAdded:Connect(function(char: Model)
+        departingPosition[player] = nil
         task.wait(0.2)
         CosmeticsService.ApplyCosmetics(player)
         if not activeRaider(player) then
@@ -714,7 +722,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
     if inv and RoundController.IsRaidParticipant(player) and not isPlayerEliminated(player) and RaidProgression.ShouldDropLoot(phase, inv.Escaped, #inv.Items) then
         local char = player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-        local pos = hrp and hrp.Position or Vector3.new(0, 3, 0)
+        local pos = hrp and hrp.Position or departingPosition[player] or Vector3.new(0, 3, 0)
         LootService.HandlePlayerDeath(player, pos, true)
     end
 
@@ -731,6 +739,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 
     playerHideouts[player] = nil
     playerHideoutSlots[player] = nil
+    departingPosition[player] = nil
     eliminatedPlayers[player] = nil
     remoteActionTimes[player] = nil
     playerSmokeCharges[player] = nil

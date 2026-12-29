@@ -562,6 +562,31 @@ end)
 -- ==========================================
 -- ИНТЕРФЕЙС HUD, РЮКЗАК И РЫНОК
 -- ==========================================
+-- Prompt text is local to each player's language, including newly spawned loot.
+local function localizePrompt(object: Instance)
+    if not object:IsA("ProximityPrompt") then return end
+    local action = object:GetAttribute("ActionKey")
+    local key = object:GetAttribute("ObjectKey")
+    if action then
+        object.ActionText = Locale.Get(action)
+    end
+    if key then
+        local name = Locale.Get(key)
+        local value = object:GetAttribute("LootValue")
+        object.ObjectText = if value then string.format("%s ($%d | %.1f kg)", name, value, object:GetAttribute("LootWeight")) else name
+    end
+end
+
+local function refreshPrompts()
+    for _, object in workspace:GetDescendants() do
+        localizePrompt(object)
+    end
+end
+
+workspace.DescendantAdded:Connect(localizePrompt)
+Locale.OnLanguageChanged(refreshPrompts)
+refreshPrompts()
+
 local function CreateMainUI()
     local playerGui = player:WaitForChild("PlayerGui")
     local hud = Instance.new("ScreenGui")
@@ -573,7 +598,8 @@ local function CreateMainUI()
     local card = Instance.new("Frame")
     card.Parent = hud
     card.Size = UDim2.new(0, 250, 0, 198)
-    card.Position = UDim2.new(1, -265, 0, 20)
+    card.AnchorPoint = Vector2.new(1, 0)
+    card.Position = UDim2.new(1, -15, 0, 20)
     card.BackgroundColor3 = Color3.fromRGB(20, 24, 30)
     card.BackgroundTransparency = 0.2
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
@@ -2404,7 +2430,16 @@ local function CreateMainUI()
         end
     end)
 
+    currentPhaseValue.Changed:Connect(function(phase)
+        if phase == "LobbyPhase" or phase == "LootPhase" then
+            currentExtractionMode = "inactive"
+            currentExtractionRemaining = 0
+            extractionLabel.Text = Locale.Get("ExtractionInactive")
+        end
+    end)
+
     extractionProgressEvent.OnClientEvent:Connect(function(remaining, completed)
+        if currentPhaseValue.Value ~= "ExtractionPhase" then return end
         if completed then
             currentExtractionMode = "success"
             extractionLabel.Text = Locale.Get("ExtractionSuccess")
@@ -2455,6 +2490,27 @@ local function CreateMainUI()
         summaryDetails.Text = formatSummaryDetails(escaped == true, lootValue or 0, itemCount or 0, totalCash or 0, breakdown)
         summaryModal.Visible = true
     end)
+
+    local cardScale = Instance.new("UIScale")
+    cardScale.Parent = card
+    local modalScales = {}
+    for _, panel in {summaryModal, replayModal, invModal, loadoutModal, marketModal, wardrobeModal, commandModal} do
+        local scale = Instance.new("UIScale")
+        scale.Parent = panel
+        modalScales[panel] = scale
+    end
+    local function fitHUD()
+        local size = hud.AbsoluteSize
+        local compact = size.X < 800
+        cardScale.Scale = math.min(1, size.X / 520)
+        toastContainer.Position = if size.X < 1000 then UDim2.fromOffset(10, 125) else UDim2.fromOffset(20, 20)
+        toastContainer.Size = UDim2.fromOffset(if compact then math.min(340, size.X * 0.44) else 340, 180)
+        for panel, scale in modalScales do
+            scale.Scale = math.clamp(math.min((size.X - 12) / panel.Size.X.Offset, (size.Y - 16) / panel.Size.Y.Offset), 0.1, 1)
+        end
+    end
+    hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHUD)
+    fitHUD()
 
     Locale.OnLanguageChanged(function()
         lootLabel.Text = Locale.Format("LootLabel", currentInventoryData.TotalValue)
@@ -2572,6 +2628,23 @@ local function CreateTimerUI()
     Instance.new("UICorner", startRaidButton).CornerRadius = UDim.new(0, 8)
 
     phaseLabel.TextScaled = true
+    local function fitTimer()
+        local width = timerGui.AbsoluteSize.X
+        if width < 800 then
+            local available = math.min(260, math.floor(width * 0.45))
+            topBar.Position = UDim2.fromOffset(8, 15)
+            topBar.Size = UDim2.fromOffset(available, 45)
+            startRaidButton.Position = UDim2.fromOffset(8, 68)
+            startRaidButton.Size = UDim2.fromOffset(available, 42)
+        else
+            topBar.Position = UDim2.new(0.5, -130, 0, 15)
+            topBar.Size = UDim2.fromOffset(260, 45)
+            startRaidButton.Position = UDim2.new(0.5, -110, 0, 68)
+            startRaidButton.Size = UDim2.fromOffset(220, 42)
+        end
+    end
+    timerGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitTimer)
+    fitTimer()
     local limit = Instance.new("UITextSizeConstraint")
     limit.MaxTextSize = 16
     limit.Parent = phaseLabel
@@ -2682,8 +2755,8 @@ local function CreateNightEventUI()
     description.Parent = banner
 
     local generation = 0
-    local visiblePosition = UDim2.new(0.5, -195, 0, 20)
-    local hiddenPosition = UDim2.new(0.5, -195, 0, -100)
+    banner.AnchorPoint = Vector2.new(0.5, 0)
+    local hiddenPosition = UDim2.new(0.5, 0, 0, -100)
 
     local function showEvent(eventName: string, eventDesc: string)
         if type(eventName) ~= "string" or eventName == "" then return end
@@ -2693,6 +2766,8 @@ local function CreateNightEventUI()
         description.Text = type(eventDesc) == "string" and eventDesc or ""
         banner.Visible = true
         banner.Position = hiddenPosition
+        banner.Size = UDim2.fromOffset(math.min(390, gui.AbsoluteSize.X - 12), 82)
+        local visiblePosition = UDim2.new(0.5, 0, 0, if gui.AbsoluteSize.X < 1000 then 224 else 70)
         banner.BackgroundTransparency = 0.08
 
         TweenService:Create(

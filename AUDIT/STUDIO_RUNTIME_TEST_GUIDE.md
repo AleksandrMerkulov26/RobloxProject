@@ -1,5 +1,7 @@
 # Руководство по runtime-тестированию NightRaid в Roblox Studio (`TEST-00`)
 
+[Результаты NR-006, расчёты и ограничения RT-01–RT-23](./NR-006_RUNTIME.md)
+
 Этот документ — пошаговая инструкция для ручной проверки сценариев `RT-01`–`RT-23` из [`AUDIT/RELEASE_CANDIDATE_CHECKLIST.md`](./RELEASE_CANDIDATE_CHECKLIST.md).
 Тесты разбиты на **5 коротких групп (по 3–6 тестов)** — их можно проходить отдельными сессиями, не пытаясь закрыть всё за один заход.
 
@@ -11,24 +13,36 @@
 ## Подготовка среды (выполняется один раз перед сессией)
 
 ### 1. Запуск Rojo
-Откройте PowerShell в папке `g:\RobloxProject\NightRaid` и запустите Rojo (он уже установлен в `~/.aftman/bin/rojo.exe`):
+Запускайте команды из каталога NightRaid проверяемого worktree. Запишите SHA перед запуском. Для локального теста можно собрать место и открыть файл в Studio без синхронизации с другим worktree.
 ```powershell
-cd g:\RobloxProject\NightRaid
-& "$env:USERPROFILE\.aftman\bin\rojo.exe" serve default.project.json
+git rev-parse HEAD
+rojo build default.project.json -o "$env:TEMP\NightRaid-local.rbxlx"
 ```
-Ожидаемый вывод: `Rojo server listening on port 34872`.
+Для живой синхронизации вместо открытия сборки запустите `rojo serve default.project.json --address 127.0.0.1 --port 34872`. Проверьте, что порт обслуживает нужный worktree.
 
 ### 2. Открытие проекта в Roblox Studio и подключение Rojo
 1. Откройте **Roblox Studio** и создайте/откройте базовый плейс для разработки (или существующий `.rbxl` файл проекта).
 2. Перейдите во вкладку **Plugins → Rojo**, нажмите **Connect** (порт `34872`).
 3. Убедитесь, что в **Explorer** появились:
-   - `ReplicatedStorage.Shared` (12 модулей)
-   - `ServerScriptService.Server` (скрипт + 15 сервисов)
+   - `ReplicatedStorage.Shared` с Config, RaidReady и CoopLogic
+   - `ServerScriptService.Server` с GrappleService и RoundController
    - `StarterPlayer.StarterPlayerScripts.Client`
    - В `ServerScriptService` **нет** `TestRunner` (он только в `test.project.json`).
 4. Откройте панель **View → Output** (чтобы видеть логи сервера и клиентов).
 
 ### 3. Настройка 1 сервера и 2 клиентов (для мультиплеерных групп)
+Для локального места в режиме Edit через MCP execute_luau или Command Bar запустите:
+
+```luau
+task.defer(function()
+    local result = game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "NR006")
+    print("NR006", result)
+end)
+```
+
+Сверьте GetTestArgs() на сервере и разные LocalPlayer.UserId клиентов. В MCP окна иногда отмечены responsive=false. Проверяйте get_studio_state по каждому studio_id и фактический состав Players. Для позднего входа вызовите на сервере `game:GetService("StudioTestService"):AddPlayers(1)`. Для выхода на клиенте проверьте CanLeaveTest() перед LeaveTest(). Завершайте на сервере через `game:GetService("StudioTestService"):EndTest("done")` и проверьте возврат в Edit.
+
+При ручном запуске:
 1. Перейдите во вкладку **TEST**.
 2. В блоке **Clients and Servers** выберите:
    - **Server:** `1`
@@ -40,7 +54,7 @@ cd g:\RobloxProject\NightRaid
 
 ## Группа A — Соло-цикл, карты, HUD и Replay (5 тестов, ~10 мин)
 
-Режим запуска: **1 игрок (Play)**. **API Services:** можно включить или оставить выключенными.
+Режим запуска — **1 игрок (Play)**. Для локальной проверки оставьте настройки безопасности без изменений и проверьте в Output режим session-only memory.
 
 ### `RT-01` Соло-рейд (полный цикл) + `RT-06` Эвакуация и награды
 - **Что сделать:** В убежище нажмите **ГОТОВ / READY** (в соло старт сразу). В рейде подберите минимум 2 предмета лута (`[E]`), найдите или взломайте Vault, дождитесь `ExtractionPhase`, зайдите в зелёную зону эвакуации и простойте 5 секунд. После экрана Summary вернитесь в убежище и запустите 2-й рейд.

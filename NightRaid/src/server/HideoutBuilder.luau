@@ -113,6 +113,8 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
     stationPrompt.Name = "StationPrompt"
     stationPrompt.ActionText = Locale.Get("Select")
     stationPrompt.ObjectText = title
+    stationPrompt:SetAttribute("ActionKey", "Select")
+    stationPrompt:SetAttribute("ObjectKey", "Station" .. stationType)
     stationPrompt.KeyboardKeyCode = Enum.KeyCode.E
     stationPrompt.HoldDuration = 0
     stationPrompt.MaxActivationDistance = 10
@@ -237,6 +239,8 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     local prompt = Instance.new("ProximityPrompt")
     prompt.ActionText = Locale.Get("OpenMarketPrompt")
     prompt.ObjectText = Locale.Get("StationDealer")
+    prompt:SetAttribute("ActionKey", "OpenMarketPrompt")
+    prompt:SetAttribute("ObjectKey", "StationDealer")
     prompt.KeyboardKeyCode = Enum.KeyCode.E
     prompt.HoldDuration = 0
     prompt.MaxActivationDistance = 9

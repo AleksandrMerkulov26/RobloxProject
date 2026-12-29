@@ -131,6 +131,7 @@ function CoopService.DownPlayer(player: Player)
     local prompt = Instance.new("ProximityPrompt")
     prompt.Name = "RevivePrompt"
     prompt.ActionText = Locale.Get("RevivePrompt")
+    prompt:SetAttribute("ActionKey", "RevivePrompt")
     prompt.ObjectText = player.DisplayName
     prompt.KeyboardKeyCode = Enum.KeyCode.E
     prompt.HoldDuration = CoopLogic.REVIVE_HOLD_DURATION
