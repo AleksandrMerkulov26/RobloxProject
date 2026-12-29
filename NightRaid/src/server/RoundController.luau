@@ -47,7 +47,11 @@ Lighting.FogStart = 30
 Lighting.GlobalShadows = false
 
 local activeNightEvent = NightEvents.None
-local raidStartRequested = false
+local RaidReady = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RaidReady"))
+local lobby = RaidReady.new()
+local lobbyId = 0
+local acceptingReady = false
+local lastReadyRequest: { [Player]: number } = {}
 local extractingPlayers: { [Player]: number } = {}
 local raidParticipants: { [Player]: boolean } = {}
 local activeLootPositions: { Vector3 } = {}
@@ -83,6 +87,8 @@ function RoundController.InitFacility()
 end
 
 function RoundController.OnPlayerRemoving(player: Player)
+    RaidReady.remove(lobby, player)
+    lastReadyRequest[player] = nil
     extractingPlayers[player] = nil
     raidParticipants[player] = nil
 end
@@ -137,7 +143,7 @@ local function BuildRaidMap(mapConfig: MapConfig)
                 local curPhase = Remotes.CurrentPhase.Value
                 if curPhase == "LootPhase" or curPhase == "ExtractionPhase" then
                     GuardAI.SpawnPatrolDog(doorPosition + Vector3.new(0, 0, 20))
-                    for _, p in Players:GetPlayers() do
+                    for p in raidParticipants do
                         local pInv = LootService.GetInventory(p)
                         if pInv then
                             Remotes.InventoryUpdated:FireClient(p, pInv, { Key = "VaultReinforcementsNotice" })
@@ -164,7 +170,9 @@ local function ApplyNightEvent(event: any)
         Lighting.FogColor = Color3.fromRGB(25, 25, 30)
     end
 
-    Remotes.NightEvent:FireAllClients(event.Id, event.Name, event.Description)
+    for player in raidParticipants do
+        Remotes.NightEvent:FireClient(player, event.Id, event.Name, event.Description)
+    end
 end
 
 local function ClearNightEvent()
@@ -209,33 +217,80 @@ local function CreateExtractionZone(): Part
     return zone
 end
 
--- Network listeners
-Remotes.StartRaid.OnServerEvent:Connect(function(player: Player)
-    if Remotes.CurrentPhase.Value ~= "LobbyPhase" or raidStartRequested then return end
-
+local function eligibleForLobby(player: Player): boolean
+    if player.Parent ~= Players or not getHideoutSpawnFn or not isPlayerEliminatedFn then return false end
+    if not RaidProgression.IsEligibleRaidParticipant(
+        DataService.IsDataLoaded(player), LootService.GetInventory(player) ~= nil, isPlayerEliminatedFn(player)
+    ) or CoopService.IsDowned(player) then return false end
     local character = player.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+    local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not root or not humanoid or humanoid.Health <= 0 then return end
+    if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then return false end
+    return (root.Position - getHideoutSpawnFn(player).Position).Magnitude <= 45
+end
 
-    local spawnPos = getHideoutSpawnFn and getHideoutSpawnFn(player).Position or Vector3.zero
-    if (root.Position - spawnPos).Magnitude > 45 then
-        warn("[RoundController] Start rejected: player is not inside their hideout")
-        return
+Remotes.StartRaid.OnServerEvent:Connect(function(player: Player, desired: any, epoch: any)
+    if not acceptingReady or epoch ~= lobbyId or Remotes.CurrentPhase.Value ~= "LobbyPhase" then return end
+    if player.Parent ~= Players or typeof(desired) ~= "boolean" then return end
+    local now = os.clock()
+    -- Never rate-limit an opt-out. Repeated requests set a value rather than toggling it.
+    if desired and now - (lastReadyRequest[player] or -math.huge) < 0.25 then return end
+    if desired then lastReadyRequest[player] = now end
+    if RaidReady.set(lobby, player, desired, desired and eligibleForLobby(player), now) then
+        player:SetAttribute("RaidReady", desired)
     end
-
-    raidStartRequested = true
-    print("[RoundController] Start requested by", player.Name)
 end)
+
+local function waitForRoster(): number
+    local phase = Remotes.CurrentPhase
+    lobbyId += 1
+    phase:SetAttribute("LobbyId", lobbyId)
+    acceptingReady = true
+    while true do
+        local eligible: { [Player]: boolean } = {}
+        local players = Players:GetPlayers()
+        for _, player in players do
+            eligible[player] = eligibleForLobby(player)
+        end
+        local roster, count, total, seconds = RaidReady.step(lobby, eligible, os.clock())
+        phase:SetAttribute("ReadyCount", count)
+        phase:SetAttribute("EligibleCount", total)
+        phase:SetAttribute("ReadySeconds", seconds)
+        for _, player in players do
+            player:SetAttribute("ReadyEligible", not roster and eligible[player] == true)
+            player:SetAttribute("RaidReady", not roster and lobby.ready[player] == true)
+        end
+        if roster then
+            acceptingReady = false
+            raidParticipants = roster
+            lobby = RaidReady.new()
+            for player in raidParticipants do player:SetAttribute("RaidParticipant", true) end
+            return count
+        end
+        task.wait(0.1)
+    end
+end
+
+local function hasActivePlayers(): boolean
+    for player in raidParticipants do
+        local inv = LootService.GetInventory(player)
+        if player.Parent == Players and inv and not inv.Escaped
+            and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player)) then
+            return true
+        end
+    end
+    return false
+end
 
 function RoundController.StartGameLoop()
     task.spawn(function()
         while true do
             -- 1. ЛОББИ ФАЗА
             Remotes.CurrentPhase.Value = "LobbyPhase"
-            raidStartRequested = false
+            table.clear(lastReadyRequest)
 
             for _, player in Players:GetPlayers() do
+                player:SetAttribute("RaidParticipant", false)
                 if resetPlayerForRoundFn then
                     resetPlayerForRoundFn(player)
                 end
@@ -247,24 +302,10 @@ function RoundController.StartGameLoop()
 
             Remotes.StateChanged:FireAllClients("LobbyPhase", 0)
 
-            while not raidStartRequested do
-                task.wait(0.2)
-            end
-
-            -- 2. ФАЗА СБОРА ЛУТА
+            local participantCount = waitForRoster()
             Remotes.CurrentPhase.Value = "LootPhase"
             CoopService.ResetAlert()
             extractingPlayers = {}
-            raidParticipants = {}
-
-            for _, player in Players:GetPlayers() do
-                local isLoaded = DataService.IsDataLoaded(player)
-                local hasInv = LootService.GetInventory(player) ~= nil
-                local isElim = isPlayerEliminatedFn and isPlayerEliminatedFn(player) or false
-                if RaidProgression.IsEligibleRaidParticipant(isLoaded, hasInv, isElim) then
-                    raidParticipants[player] = true
-                end
-            end
 
             local selectedMap = MapConfigs.PickRandom()
             RaidCleanup.CleanupWorld()
@@ -330,7 +371,7 @@ function RoundController.StartGameLoop()
 
             Remotes.StateChanged:FireAllClients("LootPhase", Config.LootDuration)
             ApplyNightEvent(nightEvent)
-            AnalyticsService.OnRaidStarted(#Players:GetPlayers(), nightEvent.Id)
+            AnalyticsService.OnRaidStarted(participantCount, nightEvent.Id)
 
             -- Запись повтора и обучающейся тепловой карты во время фазы лута
             local lootPhaseEnd = os.clock() + Config.LootDuration
@@ -344,35 +385,11 @@ function RoundController.StartGameLoop()
                 end
 
                 -- Досрочное завершение рейда, если все игроки элиминированы
-                local anyActiveInRaid = false
-                for _, player in Players:GetPlayers() do
-                    local isElim = isPlayerEliminatedFn and isPlayerEliminatedFn(player)
-                    local inv = LootService.GetInventory(player)
-                    local isEscaped = inv and inv.Escaped
-                    if not isElim and not isEscaped then
-                        anyActiveInRaid = true
-                        break
-                    end
-                end
-                if not anyActiveInRaid and #Players:GetPlayers() > 0 then
-                    break
-                end
-            end
-
-            -- 3. ФАЗА ЭВАКУАЦИИ (запускается только если есть активные игроки на карте)
-            local hasActivePlayersForExtraction = false
-            for _, player in Players:GetPlayers() do
-                local isElim = isPlayerEliminatedFn and isPlayerEliminatedFn(player)
-                local inv = LootService.GetInventory(player)
-                local isEscaped = inv and inv.Escaped
-                if not isElim and not isEscaped then
-                    hasActivePlayersForExtraction = true
-                    break
-                end
+                if not hasActivePlayers() then break end
             end
 
             local zone: Part? = nil
-            if hasActivePlayersForExtraction then
+            if hasActivePlayers() then
                 Remotes.CurrentPhase.Value = "ExtractionPhase"
                 zone = CreateExtractionZone()
                 Remotes.StateChanged:FireAllClients("ExtractionPhase", Config.ExtractionDuration)
@@ -385,7 +402,7 @@ function RoundController.StartGameLoop()
                     local overlap = OverlapParams.new()
                     overlap.FilterType = Enum.RaycastFilterType.Include
                     local chars = {}
-                    for _, player in Players:GetPlayers() do
+                    for player in raidParticipants do
                         if player.Character then table.insert(chars, player.Character) end
                     end
                     overlap.FilterDescendantsInstances = chars
@@ -396,7 +413,7 @@ function RoundController.StartGameLoop()
                         local character = part:FindFirstAncestorOfClass("Model")
                         local pl = character and Players:GetPlayerFromCharacter(character)
                         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-                        if pl and character == pl.Character and humanoid and humanoid.Health > 0
+                        if pl and raidParticipants[pl] and character == pl.Character and humanoid and humanoid.Health > 0
                             and not (isPlayerEliminatedFn and isPlayerEliminatedFn(pl))
                             and not CoopService.IsDowned(pl) then
                             inZone[pl] = true
@@ -573,19 +590,7 @@ function RoundController.StartGameLoop()
                         end
                     end
 
-                    local anyRemaining = false
-                    for _, player in Players:GetPlayers() do
-                        local isElim = isPlayerEliminatedFn and isPlayerEliminatedFn(player)
-                        local inv = LootService.GetInventory(player)
-                        local isEscaped = inv and inv.Escaped
-                        if not isElim and not isEscaped then
-                            anyRemaining = true
-                            break
-                        end
-                    end
-                    if not anyRemaining and #Players:GetPlayers() > 0 then
-                        break
-                    end
+                    if not hasActivePlayers() then break end
                 end
             end
 
@@ -595,6 +600,7 @@ function RoundController.StartGameLoop()
             activeLootPositions = {}
             roundVaultUnlocked = false
             for _, player in Players:GetPlayers() do
+                if not raidParticipants[player] then continue end
                 CoopService.ClearDowned(player)
                 RaidCleanup.StripPlayerRaidTools(player)
                 player:SetAttribute("IsCrouched", false)
@@ -633,9 +639,10 @@ function RoundController.StartGameLoop()
                 end
             end
 
+            for player in raidParticipants do player:SetAttribute("RaidParticipant", false) end
             raidParticipants = {}
 
-            AnalyticsService.OnRaidEnded(escapedCount, eliminatedCount, #Players:GetPlayers())
+            AnalyticsService.OnRaidEnded(escapedCount, eliminatedCount, escapedCount + eliminatedCount)
 
             ReplayService.StopRecording()
             LearningGuardService.OnRaidFinished()

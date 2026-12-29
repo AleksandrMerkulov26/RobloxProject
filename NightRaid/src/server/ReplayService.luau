@@ -40,6 +40,7 @@ function ReplayService.RecordSnapshot(guardModel: Model?)
     local playerPositions: { [number]: { X: number, Z: number, Downed: boolean } } = {}
 
     for _, player in ipairs(Players:GetPlayers()) do
+        if player:GetAttribute("RaidParticipant") ~= true then continue end
         local char = player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
         if hrp then

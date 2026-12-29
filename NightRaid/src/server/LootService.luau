@@ -208,6 +208,7 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
 end
 
 function LootService.HandleFallDamage(player: Player, fallDistance: number)
+    if not isRaidParticipantFn or not isRaidParticipantFn(player) then return end
     local inv = playerInventories[player]
     if not inv or inv.Escaped then return end
     if isPlayerEliminatedFn and isPlayerEliminatedFn(player) then return end
@@ -270,6 +271,7 @@ end
 
 -- Network listeners
 Remotes.DropItem.OnServerEvent:Connect(function(player: Player, itemIndex: any)
+    if not isRaidParticipantFn or not isRaidParticipantFn(player) then return end
     local phase = Remotes.CurrentPhase.Value
     if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
 

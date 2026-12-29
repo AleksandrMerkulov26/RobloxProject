@@ -136,6 +136,7 @@ function ServerAnalytics.OnRaidStarted(playerCount: number, nightEventId: string
     incrementCounter("NightEvent_" .. nightEventId)
 
     for _, player in ipairs(Players:GetPlayers()) do
+        if player:GetAttribute("RaidParticipant") ~= true then continue end
         safeLogCustom(player, "Raid_Started", 1, {
             NightEvent = nightEventId,
             PlayerCount = playerCount,

@@ -93,8 +93,12 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["StatusEliminated"] = { en = "Eliminated", ru = "Выбыл" },
 
     -- Timer & Phase
-    ["StartRaidButton"] = { en = "START RAID", ru = "НАЧАТЬ РЕЙД" },
-    ["StartRaidRequest"] = { en = "REQUESTING...", ru = "ЗАПРОС..." },
+    ["StartRaidButton"] = { en = "READY", ru = "ГОТОВ" },
+    ["CancelReady"] = { en = "CANCEL READY", ru = "ОТМЕНИТЬ ГОТОВНОСТЬ" },
+    ["RaidWaiting"] = { en = "Raid active • Waiting in hideout", ru = "Идёт рейд • Вы в убежище" },
+    ["ReadyCountdown"] = { en = "Ready %d/%d • Start in %ds", ru = "Готовы %d/%d • Старт через %d с" },
+    ["ReadyCount"] = { en = "Ready %d/%d", ru = "Готовы %d/%d" },
+    ["ReadyUnavailable"] = { en = "Ready up in your hideout", ru = "Готовность доступна в убежище" },
     ["LobbyPhaseWaiting"] = { en = "Hideout — waiting for start", ru = "Убежище — ожидание запуска" },
     ["LobbyPhaseTimer"] = { en = "Hideout: %d s", ru = "Убежище: %d сек" },
     ["LootPhaseTimer"] = { en = "Loot Phase: %d s", ru = "Сбор лута: %d сек" },
@@ -266,8 +270,8 @@ local Translations: { [string]: { en: string, ru: string } } = {
     ["HelpButton"] = { en = "Guide [H]", ru = "Гайд [H]" },
     ["HelpTitle"] = { en = "NIGHTRAID — FIELD GUIDE", ru = "NIGHTRAID — ИНСТРУКТАЖ" },
     ["HelpBody"] = {
-        en = "1. HIDEOUT: Visit Armory (Loadouts), Workshop (Upgrades), Wardrobe (Masks), and Command (Contracts & Leaderboard).\n2. START RAID: Press START RAID when ready.\n3. INFILTRATE: Grab loot [E], crouch [C] to reduce noise, grapple [Q] to high ground, and use smoke [G] or Taser [LMB] on guards.\n4. VAULT: Find the Security Keycard or crack the vault door (triggers alarm!).\n5. EXTRACT: Reach the green Extraction Zone during the final 30s and survive 5s to keep your loot and build your Streak!",
-        ru = "1. УБЕЖИЩЕ: Посетите Арсенал (комплекты), Мастерскую (апгрейды), Гардероб (маски) и Управление (контракты и рейтинг).\n2. СТАРТ РЕЙДА: Нажмите НАЧАТЬ РЕЙД.\n3. ПРОНИКНОВЕНИЕ: Собирайте добычу [E], приседайте [C] для скрытности, используйте крюк [Q], дым [G] и тайзер [ЛКМ].\n4. ХРАНИЛИЩЕ: Найдите ключ-карту охраны или взломайте дверь (включит тревогу!).\n5. ЭВАКУАЦИЯ: Доберитесь до зелёной зоны за последние 30 сек и удержитесь 5 сек, чтобы сохранить добычу и серию!"
+        en = "1. HIDEOUT: Visit Armory (Loadouts), Workshop (Upgrades), Wardrobe (Masks), and Command (Contracts & Leaderboard).\n2. READY: Only ready players leave. Start in 10s or as soon as everyone is ready.\n3. INFILTRATE: Grab loot [E], crouch [C] to reduce noise, grapple [Q] to high ground, and use smoke [G] or Taser [LMB] on guards.\n4. VAULT: Find the Security Keycard or crack the vault door (triggers alarm!).\n5. EXTRACT: Reach the green Extraction Zone during the final 30s and survive 5s to keep your loot and build your Streak!",
+        ru = "1. УБЕЖИЩЕ: Посетите Арсенал (комплекты), Мастерскую (апгрейды), Гардероб (маски) и Управление (контракты и рейтинг).\n2. СТАРТ: Нажмите ГОТОВ. Через 10 с выйдут только готовые игроки. Если готовы все, старт сразу.\n3. ПРОНИКНОВЕНИЕ: Собирайте добычу [E], приседайте [C] для скрытности, используйте крюк [Q], дым [G] и тайзер [ЛКМ].\n4. ХРАНИЛИЩЕ: Найдите ключ-карту охраны или взломайте дверь (включит тревогу!).\n5. ЭВАКУАЦИЯ: Доберитесь до зелёной зоны за последние 30 сек и удержитесь 5 сек, чтобы сохранить добычу и серию!"
     },
     ["HelpClose"] = { en = "Got it", ru = "Понятно" },
     ["SettingsButton"] = { en = "Settings", ru = "Настройки" },

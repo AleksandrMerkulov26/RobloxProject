@@ -37,6 +37,7 @@ end
 
 function LearningGuardService.TrackPlayerPositions()
     for _, player in ipairs(Players:GetPlayers()) do
+        if player:GetAttribute("RaidParticipant") ~= true then continue end
         local char = player.Character
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
         local hum = char and char:FindFirstChildOfClass("Humanoid")

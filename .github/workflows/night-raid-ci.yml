@@ -48,3 +48,9 @@ jobs:
       - name: Check raid tool cleanup with missing containers
         working-directory: NightRaid
         run: lune run tests/RaidCleanup.spec.luau
+      - name: Check raid ready countdown and roster
+        working-directory: NightRaid
+        run: lune run tests/RaidReady.spec.luau
+      - name: Check server lobby transitions
+        working-directory: NightRaid
+        run: lune run tests/RaidLobby.spec.luau
