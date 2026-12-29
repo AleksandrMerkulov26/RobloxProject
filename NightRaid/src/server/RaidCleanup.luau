@@ -22,7 +22,8 @@ function RaidCleanup.StripPlayerRaidTools(player: Player)
 		player:FindFirstChild("StarterGear"),
 	}
 
-	for _, container in ipairs(containers) do
+	-- Missing Character or Backpack must not hide later containers.
+	for _, container in pairs(containers) do
 		if container then
 			for _, child in ipairs(container:GetChildren()) do
 				if child:IsA("Tool") and RaidCleanupPolicy.IsRaidOnlyTool(child.Name) then

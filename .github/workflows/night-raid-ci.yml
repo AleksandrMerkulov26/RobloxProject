@@ -45,3 +45,6 @@ jobs:
       - name: Run deterministic raid progression tests
         working-directory: NightRaid
         run: lune run tests/RaidProgression.spec.luau
+      - name: Check raid tool cleanup with missing containers
+        working-directory: NightRaid
+        run: lune run tests/RaidCleanup.spec.luau
