@@ -35,6 +35,16 @@ local function finish(player: Player, pull: Pull, boost: boolean, effect: Remote
     effect:FireAllClients(player, Vector3.zero, false)
 end
 
+function GrappleService.endRaidPull(player: Player, effect: RemoteEvent)
+    local pull = pulls[player]
+    if not pull then return end
+    -- Do not carry pull velocity through a teleport to the hideout.
+    if pull.root.Parent and pull.root:CanSetNetworkOwnership() then
+        pull.root.AssemblyLinearVelocity = Vector3.zero
+    end
+    finish(player, pull, false, effect)
+end
+
 function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
     loadoutFor: (Player) -> any, throttle: (Player, string, number) -> boolean,
     finite: (any) -> boolean, noise: (Vector3, number) -> ())

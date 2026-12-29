@@ -629,7 +629,8 @@ end)
 
 local GrappleService = require(script:WaitForChild("GrappleService"))
 GrappleService.bind(Remotes.GrappleEffect, function(player: Player)
-    return activeRaider(player) and RaidProgression.ShouldEliminate(Remotes.CurrentPhase.Value)
+    return player:GetAttribute("RaidParticipant") == true and activeRaider(player)
+        and RaidProgression.ShouldEliminate(Remotes.CurrentPhase.Value)
         and not CoopService.IsDowned(player)
 end, LoadoutService.GetActiveLoadout, canPerformAction, isFiniteVector3, GuardAI.RegisterNoise)
 

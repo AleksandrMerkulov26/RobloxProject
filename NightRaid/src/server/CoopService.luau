@@ -148,25 +148,24 @@ function CoopService.DownPlayer(player: Player)
     Remotes.InventoryUpdated:FireClient(player, {}, { Key = "DownedNotice" })
 
     local holdStartedAt: { [Player]: number } = {}
+    local releasedAt: { [Player]: number } = {}
 
     prompt.PromptButtonHoldBegan:Connect(function(rescuer: Player)
+        releasedAt[rescuer] = nil
         CoopLogic.BeginHold(holdStartedAt, rescuer, os.clock())
     end)
 
     prompt.PromptButtonHoldEnded:Connect(function(rescuer: Player)
-        CoopLogic.EndHold(holdStartedAt, rescuer)
+        if holdStartedAt[rescuer] then
+            releasedAt[rescuer] = os.clock()
+        end
     end)
 
     prompt.Triggered:Connect(function(rescuer: Player)
+        if not CoopLogic.ConsumeReviveHold(holdStartedAt, releasedAt, rescuer, os.clock()) then return end
         if rescuer == player then return end
         if isPlayerEliminatedFn and isPlayerEliminatedFn(rescuer) then return end
         if CoopService.IsDowned(rescuer) then return end
-
-        local canComplete = CoopLogic.CanCompleteHold(holdStartedAt, rescuer, os.clock(), CoopLogic.REVIVE_HOLD_DURATION)
-        CoopLogic.EndHold(holdStartedAt, rescuer)
-        if not canComplete then
-            return
-        end
 
         CoopService.RevivePlayer(player, rescuer)
     end)
