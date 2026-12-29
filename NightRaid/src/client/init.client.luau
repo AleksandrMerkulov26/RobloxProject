@@ -269,6 +269,7 @@ local function StopGrapple(boost: boolean)
 end
 
 local function FireGrapple()
+    if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -426,6 +427,7 @@ local function ThrowSmoke()
     if smokeCooldown then return end
     local phase = currentPhaseValue.Value
     if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -445,6 +447,7 @@ local isCrouched = false
 local function ToggleCrouch()
     local phase = currentPhaseValue.Value
     if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     isCrouched = not isCrouched
     local char = player.Character
@@ -462,6 +465,7 @@ end
 local function TriggerRadioPing()
     local phase = currentPhaseValue.Value
     if phase ~= "LootPhase" and phase ~= "ExtractionPhase" then return end
+    if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local cam = workspace.CurrentCamera
     local ray = cam:ViewportPointToRay(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
@@ -518,7 +522,7 @@ task.spawn(function()
         local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
         local guard = workspace:FindFirstChild("GuardNPC")
         local guardHrp = guard and guard:FindFirstChild("HumanoidRootPart") :: BasePart?
-        if hrp and guardHrp and currentPhaseValue.Value == "LootPhase" then
+        if hrp and guardHrp and player:GetAttribute("RaidParticipant") and currentPhaseValue.Value == "LootPhase" then
             local dist = (hrp.Position - guardHrp.Position).Magnitude
             if dist <= 45 then
                 PlayLocalSFX("Heartbeat")
@@ -851,6 +855,7 @@ local function CreateMainUI()
     alertLabel.BackgroundTransparency = 1
 
     alertLevelChangedEvent.OnClientEvent:Connect(function(level: number)
+        if level > 0 and not player:GetAttribute("RaidParticipant") then return end
         currentAlertLevel = level
         alertLabel.Text = Locale.Format("AlertLevelText", level)
         if level >= 75 then
@@ -2679,68 +2684,66 @@ local function CreateTimerUI()
     startRaidButton.Visible = currentPhaseValue.Value == "LobbyPhase"
     Instance.new("UICorner", startRaidButton).CornerRadius = UDim.new(0, 8)
 
-    local timerGeneration = 0
-    local activePhase = currentPhaseValue.Value
-    local activeFinishTime = 0
-    local requestingRaidStart = false
+    phaseLabel.TextScaled = true
+    local limit = Instance.new("UITextSizeConstraint")
+    limit.MaxTextSize = 16
+    limit.Parent = phaseLabel
+    local finishTime = 0
 
     local function updateTimerTexts()
-        startRaidButton.Text = requestingRaidStart and Locale.Get("StartRaidRequest") or Locale.Get("StartRaidButton")
-        local left = math.max(0, math.ceil(activeFinishTime - os.clock()))
-        if activePhase == "LobbyPhase" then
-            if activeFinishTime > os.clock() then
-                phaseLabel.Text = Locale.Format("LobbyPhaseTimer", left)
+        local phase = currentPhaseValue.Value
+        local inLobby = phase == "LobbyPhase"
+        local ready = player:GetAttribute("RaidReady") == true
+        local eligible = player:GetAttribute("ReadyEligible") == true
+        startRaidButton.Visible = inLobby and eligible
+        startRaidButton.Active = startRaidButton.Visible
+        startRaidButton.Text = Locale.Get(if ready then "CancelReady" else "StartRaidButton")
+        startRaidButton.BackgroundColor3 = if ready then Color3.fromRGB(152, 72, 48) else Color3.fromRGB(35, 135, 85)
+        phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
+        local left = math.max(0, math.ceil(finishTime - os.clock()))
+        if inLobby then
+            local seconds = currentPhaseValue:GetAttribute("ReadySeconds") or 0
+            local count = currentPhaseValue:GetAttribute("ReadyCount") or 0
+            local total = currentPhaseValue:GetAttribute("EligibleCount") or 0
+            if not eligible then
+                phaseLabel.Text = Locale.Get("ReadyUnavailable")
+            elseif seconds > 0 then
+                phaseLabel.Text = Locale.Format("ReadyCountdown", count, total, seconds)
             else
-                phaseLabel.Text = Locale.Get("LobbyPhaseWaiting")
+                phaseLabel.Text = Locale.Format("ReadyCount", count, total)
             end
-            phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
-        elseif activePhase == "LootPhase" then
+        elseif not player:GetAttribute("RaidParticipant") then
+            phaseLabel.Text = Locale.Get("RaidWaiting")
+        elseif phase == "LootPhase" then
             phaseLabel.Text = Locale.Format("LootPhaseTimer", left)
             phaseLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
-        elseif activePhase == "ExtractionPhase" then
+        elseif phase == "ExtractionPhase" then
             phaseLabel.Text = Locale.Format("ExtractionPhaseTimer", left)
             phaseLabel.TextColor3 = Color3.fromRGB(0, 255, 140)
         end
     end
 
-    Locale.OnLanguageChanged(updateTimerTexts)
-
     startRaidButton.Activated:Connect(function()
-        if currentPhaseValue.Value ~= "LobbyPhase" then return end
-        requestingRaidStart = true
-        startRaidButton.Active = false
-        startRaidButton.Text = Locale.Get("StartRaidRequest")
-        startRaidEvent:FireServer()
-        task.delay(1.5, function()
-            requestingRaidStart = false
-            if currentPhaseValue.Value == "LobbyPhase" then
-                startRaidButton.Active = true
-                startRaidButton.Text = Locale.Get("StartRaidButton")
-            end
-        end)
+        if currentPhaseValue.Value ~= "LobbyPhase" or not player:GetAttribute("ReadyEligible") then return end
+        startRaidEvent:FireServer(not player:GetAttribute("RaidReady"), currentPhaseValue:GetAttribute("LobbyId"))
     end)
 
     stateChangedEvent.OnClientEvent:Connect(function(phase, dur)
-        activePhase = phase
-        requestingRaidStart = false
-        startRaidButton.Visible = phase == "LobbyPhase"
-        startRaidButton.Active = phase == "LobbyPhase"
-        startRaidButton.Text = Locale.Get("StartRaidButton")
-        if phase == "LobbyPhase" then
-            isCrouched = false
-            phaseLabel.Text = Locale.Get("LobbyPhaseWaiting")
-            phaseLabel.TextColor3 = Color3.fromRGB(255, 220, 100)
-        end
-        timerGeneration += 1
-        local currentGeneration = timerGeneration
-        activeFinishTime = os.clock() + dur
-        task.spawn(function()
-            while currentGeneration == timerGeneration and os.clock() < activeFinishTime do
-                updateTimerTexts()
-                task.wait(1)
-            end
-        end)
+        finishTime = os.clock() + dur
+        if phase == "LobbyPhase" then isCrouched = false end
+        updateTimerTexts()
     end)
+    Locale.OnLanguageChanged(updateTimerTexts)
+    currentPhaseValue.Changed:Connect(updateTimerTexts)
+    currentPhaseValue.AttributeChanged:Connect(updateTimerTexts)
+    for _, key in ipairs({"RaidReady", "ReadyEligible", "RaidParticipant"}) do
+        player:GetAttributeChangedSignal(key):Connect(updateTimerTexts)
+    end
+    updateTimerTexts()
+    while timerGui.Parent do
+        task.wait(0.5)
+        if currentPhaseValue.Value ~= "LobbyPhase" then updateTimerTexts() end
+    end
 end
 
 task.spawn(CreateTimerUI)

@@ -491,6 +491,8 @@ function MapBuilder.SpawnLasers(
             local pHum = char and char:FindFirstChildOfClass("Humanoid")
             local player = char and Players:GetPlayerFromCharacter(char)
             if not pHum or not player or pHum.Health <= 0 or player.Character ~= char then return end
+            if not isRaidParticipantFn or not isRaidParticipantFn(player) then return end
+            if isPlayerEscapedFn and isPlayerEscapedFn(player) then return end
             if player:GetAttribute("Eliminated") == true or player:GetAttribute("IsDowned") == true then return end
 
             local now = os.clock()
