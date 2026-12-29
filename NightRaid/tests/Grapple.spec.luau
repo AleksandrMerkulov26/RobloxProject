@@ -28,7 +28,12 @@ root.Parent = char
 local player = {Character = char, GetAttribute = function(_, k) return k == "IsDowned" and not allowed end}
 local anchor = {Anchored = true, IsDescendantOf = function(self) return not self.gone end}
 local target = Vector3.new(100, 0, 0)
+local rejections = 0
 local effect = {
+    FireClient = function(_, recipient, source, _, active)
+        assert(recipient == source and active == false)
+        rejections += 1
+    end,
     OnServerEvent = {Connect = function(_, fn) start = fn end},
     FireAllClients = function(_, _, _, active) table.insert(events, active) end,
 }
@@ -58,7 +63,9 @@ service.bind(effect, function() return allowed end, function() return {GrappleDi
 
 local function reject(point, label)
     now += 1
+    local before = rejections
     start(player, point, true)
+    check(rejections == before + 1, label .. " clears pending request")
     check(#events == 0 and noise == 0 and automatic, label)
 end
 reject(target, "no surface")

@@ -216,14 +216,15 @@ end
 -- ==========================================
 -- КРЮК-КОШКА (КЛАВИША Q)
 -- ==========================================
-local isGrappling = false
+-- Q must cancel even while the server's start confirmation is in flight.
+local grappleRequested = false
 local function FireGrapple()
     if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not hum or hum.Health <= 0 or isGrappling then return end
+    if not hrp or not hum or hum.Health <= 0 or grappleRequested then return end
 
     local cam = workspace.CurrentCamera
     local vSize = cam.ViewportSize
@@ -237,6 +238,7 @@ local function FireGrapple()
     local hit = workspace:Raycast(centerRay.Origin, centerRay.Direction * maxDist, rayParams)
     if not hit or not hit.Instance then return end
 
+    grappleRequested = true
     grappleEffectEvent:FireServer(hit.Position, true)
 end
 
@@ -256,7 +258,7 @@ end
 Players.PlayerRemoving:Connect(clearOtherPlayerGrapple)
 
 grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean)
-    if sourcePlayer == player then isGrappling = isActive end
+    if sourcePlayer == player then grappleRequested = isActive end
 
     clearOtherPlayerGrapple(sourcePlayer)
 
@@ -422,7 +424,7 @@ end)
 -- ==========================================
 local function handleGrappleAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
     if inputState == Enum.UserInputState.Begin then
-        if isGrappling then grappleEffectEvent:FireServer(Vector3.zero, false) else FireGrapple() end
+        if grappleRequested then grappleEffectEvent:FireServer(Vector3.zero, false) else FireGrapple() end
         return Enum.ContextActionResult.Sink
     end
     return Enum.ContextActionResult.Pass

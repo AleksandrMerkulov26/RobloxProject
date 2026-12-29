@@ -38,16 +38,8 @@ end
 function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
     loadoutFor: (Player) -> any, throttle: (Player, string, number) -> boolean,
     finite: (any) -> boolean, noise: (Vector3, number) -> ())
-    effect.OnServerEvent:Connect(function(player: Player, target: any, start: any)
-        if typeof(start) ~= "boolean" then return end
-        local current = pulls[player]
-        if not start then
-            if current then
-                finish(player, current, false, effect)
-            end
-            return
-        end
-        if current or not allowed(player) or not finite(target) then return end
+    local function tryStart(player: Player, target: any)
+        if not allowed(player) or not finite(target) then return end
         if not throttle(player, "GrappleEffect", 0.15) then return end
         local char = player.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -89,6 +81,22 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
         hum.AutoRotate = false
         effect:FireAllClients(player, hit.Position, true)
         noise(root.Position, 40)
+    end
+
+    effect.OnServerEvent:Connect(function(player: Player, target: any, start: any)
+        if typeof(start) ~= "boolean" then return end
+        local current = pulls[player]
+        if current then
+            if not start then
+                finish(player, current, false, effect)
+            end
+        elseif start then
+            tryStart(player, target)
+            if not pulls[player] then
+                -- Release only the requester's pending input on rejection.
+                effect:FireClient(player, player, Vector3.zero, false)
+            end
+        end
     end)
 
     RunService.Heartbeat:Connect(function()
