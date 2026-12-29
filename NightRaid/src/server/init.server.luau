@@ -753,27 +753,12 @@ for _, p in Players:GetPlayers() do
 end
 
 -- Корректное завершение работы сервера
+game:BindToClose(AnalyticsService.Flush)
 game:BindToClose(function()
-    AnalyticsService.Flush()
     local deadline = os.clock() + 25
-    local playersToSave = Players:GetPlayers()
-    local pending = #playersToSave
-
-    for _, player in playersToSave do
-        task.spawn(function()
-            if DataService.WaitForPurchaseCompletion(player) then
-                DataService.SavePlayerData(player)
-            else
-                warn(string.format("[Server] Skipping shutdown save for %s because a purchase is still active.", player.Name))
-            end
-            pending -= 1
-        end)
+    if not DataService.CloseProfiles(Players:GetPlayers(), deadline) then
+        warn("[Server] Profile shutdown incomplete: final save, release or deadline failure.")
     end
-
-    while pending > 0 and os.clock() < deadline do
-        task.wait(0.1)
-    end
-    DataService.WaitForAllPendingRemovals(deadline)
 end)
 
 -- Запуск игрового цикла

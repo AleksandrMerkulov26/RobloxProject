@@ -29,7 +29,7 @@ jobs:
 
       - name: Run Selene
         working-directory: NightRaid
-        run: selene src --allow-warnings
+        run: selene src staging --allow-warnings
 
       - name: Build production game
         working-directory: NightRaid
@@ -57,3 +57,9 @@ jobs:
       - name: Check server grapple lifecycle
         working-directory: NightRaid
         run: lune run tests/Grapple.spec.luau
+      - name: Check isolated profile persistence
+        working-directory: NightRaid
+        run: lune run tests/DataService.spec.luau
+      - name: Build isolated staging place
+        working-directory: NightRaid
+        run: rojo build staging.project.json --output /tmp/NightRaidStaging.rbxlx

@@ -9,9 +9,11 @@ local ServerAnalytics = {}
 local isStudio = RunService:IsStudio()
 local AnalyticsStore = nil
 
-pcall(function()
-    AnalyticsStore = DataStoreService:GetDataStore("GameAnalytics_v1")
-end)
+if not isStudio then
+    pcall(function()
+        AnalyticsStore = DataStoreService:GetDataStore("GameAnalytics_v1")
+    end)
+end
 
 local currentRaidStartTime: number = 0
 local currentRaidNightEventId: string = "None"

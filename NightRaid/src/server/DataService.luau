@@ -16,13 +16,21 @@ local TEST_MODE = RunService:IsStudio()
 local PlayerDataStore = nil
 local dataStoreAvailable = false
 
-local dsSuccess = pcall(function()
-    local dataStoreName = TEST_MODE and "PlayerProgress_Test_v1" or "PlayerProgress_v3"
-    PlayerDataStore = DataStoreService:GetDataStore(dataStoreName)
-end)
-if dsSuccess and PlayerDataStore then
+local staging = script.Parent.Name == "StagingServer" or script.Parent:FindFirstChild("NR007") ~= nil
+if staging then
+    -- Fail closed before any normal store lookup, including outside Studio.
+    PlayerDataStore = require(script.Parent.NR007)
     dataStoreAvailable = true
-    print("[DataService]: DataStore connected (" .. (TEST_MODE and "Test" or "Production") .. ").")
+    print("[DataService] NR007 staging adapter ready")
+else
+    local dsSuccess = pcall(function()
+        local dataStoreName = TEST_MODE and "PlayerProgress_Test_v1" or "PlayerProgress_v3"
+        PlayerDataStore = DataStoreService:GetDataStore(dataStoreName)
+    end)
+    if dsSuccess and PlayerDataStore then
+        dataStoreAvailable = true
+        print("[DataService]: DataStore connected (" .. (TEST_MODE and "Test" or "Production") .. ").")
+    end
 end
 
 local playerDataLoaded: { [Player]: boolean } = {}
@@ -50,8 +58,37 @@ export type PlayerContractsData = {
 
 local playerContracts: { [Player]: PlayerContractsData } = {}
 
-local function acquireSessionLock(player: Player, key: string): (boolean, boolean)
-    if not dataStoreAvailable or not PlayerDataStore then return false, false end
+local closing = false
+local finalSaveFailed = false
+
+-- Missing fields are supported for older profiles. Do not normalize bad types into defaults.
+local function validProfile(record: any): boolean
+    for _, key in {"Cash", "Raids", "Streak"} do
+        local value = record[key]
+        if value ~= nil and (type(value) ~= "number" or not (math.abs(value) < math.huge)) then return false end
+    end
+    for _, key in {"OwnedLoadouts", "Upgrades", "Hideout", "Trophies", "Cosmetics", "HideoutDecos", "Contracts", "_SessionLock"} do
+        if record[key] ~= nil and type(record[key]) ~= "table" then return false end
+    end
+    for _, field in {
+        {"Upgrades", "Pockets", "number"}, {"Upgrades", "SmokeStarter", "number"},
+        {"Upgrades", "Battery", "number"}, {"Hideout", "Level", "number"},
+        {"Hideout", "Version", "number"}, {"Cosmetics", "Owned", "table"},
+        {"Cosmetics", "EquippedMask", "string"}, {"Cosmetics", "EquippedGrapple", "string"},
+        {"Contracts", "Progress", "table"}, {"Contracts", "Completed", "table"},
+        {"Contracts", "Day", "number"},
+    } do
+        local group = record[field[1]]
+        local value = if group then group[field[2]] else nil
+        if value ~= nil and type(value) ~= field[3] then return false end
+        if type(value) == "number" and not (math.abs(value) < math.huge) then return false end
+    end
+    local lock = record._SessionLock
+    return lock == nil or (type(lock.Token) == "string" and type(lock.ExpiresAt) == "number")
+end
+
+local function acquireSessionLock(player: Player, key: string): (boolean, boolean, any)
+    if not dataStoreAvailable or not PlayerDataStore then return false, false, nil end
 
     local token = HttpService:GenerateGUID(false)
     local success, updatedRecord = pcall(function()
@@ -69,6 +106,7 @@ local function acquireSessionLock(player: Player, key: string): (boolean, boolea
                 return nil
             end
 
+            if not validProfile(record) then return nil end
             local currentLock = record._SessionLock
             if type(currentLock) == "table"
                 and type(currentLock.ExpiresAt) == "number"
@@ -87,18 +125,25 @@ local function acquireSessionLock(player: Player, key: string): (boolean, boolea
 
     if not success then
         warn(string.format("[DataService] Could not acquire session lock for %s: %s", player.Name, tostring(updatedRecord)))
-        return false, false
+        return false, false, nil
     end
 
-    if type(updatedRecord) ~= "table"
-        or type(updatedRecord._SessionLock) ~= "table"
-        or updatedRecord._SessionLock.Token ~= token then
-        warn(string.format("[DataService] Profile for %s is already active in another server.", player.Name))
-        return true, false
+    if not DataPersistenceLogic.ValidateSessionLock(updatedRecord, token, os.time()) then
+        warn(string.format("[DataService] Profile for %s is invalid or active in another server.", player.Name))
+        return true, false, nil
     end
 
     sessionTokens[player] = token
-    return true, true
+    return true, true, updatedRecord
+end
+
+local function loseOwnership(player: Player, token: string)
+    if sessionTokens[player] ~= token then return end
+    sessionTokens[player] = nil
+    playerDataLoaded[player] = false
+    if player.Parent == _Players and not playerRemovalInProgress[player] then
+        player:Kick("Your data session expired. Please rejoin to protect your progress.")
+    end
 end
 
 local function renewSessionLock(player: Player, token: string)
@@ -124,14 +169,8 @@ local function renewSessionLock(player: Player, token: string)
         return
     end
 
-    if type(updatedRecord) ~= "table"
-        or type(updatedRecord._SessionLock) ~= "table"
-        or updatedRecord._SessionLock.Token ~= token then
-        sessionTokens[player] = nil
-        warn(string.format("[DataService] Session lock was lost for %s; disconnecting to protect saved data.", player.Name))
-        if player.Parent == _Players then
-            player:Kick("Your data session expired. Please rejoin to protect your progress.")
-        end
+    if not DataPersistenceLogic.ValidateSessionLock(updatedRecord, token, os.time()) then
+        loseOwnership(player, token)
     end
 end
 
@@ -188,7 +227,7 @@ end
 
 -- Serialize purchases that mutate the same player cash/profile.
 function DataService.TryAcquirePurchaseLock(player: Player): boolean
-    if playerPurchaseInProgress[player] then
+    if closing or not playerDataLoaded[player] or playerRemovalInProgress[player] or playerPurchaseInProgress[player] then
         return false
     end
     playerPurchaseInProgress[player] = true
@@ -355,6 +394,7 @@ function DataService.SetHideoutData(player: Player, data: { Version: number, Lev
 end
 
 function DataService.LoadPlayerData(player: Player): boolean
+    if closing then return false end
     local rawLeaderstats = player:FindFirstChild("leaderstats")
     local leaderstatsFolder: Instance
     if rawLeaderstats then
@@ -430,8 +470,8 @@ function DataService.LoadPlayerData(player: Player): boolean
     local hasDataStoreObj = dataStoreAvailable and PlayerDataStore ~= nil
     if hasDataStoreObj then
         local key = "Player_" .. player.UserId
-        local lockCallOk, lockAcquired = acquireSessionLock(player, key)
-        local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, true, lockCallOk, lockAcquired)
+        local lockCallOk, lockAcquired, savedData = acquireSessionLock(player, key)
+        local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE and not staging, true, lockCallOk, lockAcquired)
 
         if decision.SessionOnly then
             playerSessionOnlyMode[player] = true
@@ -442,109 +482,79 @@ function DataService.LoadPlayerData(player: Player): boolean
             return false
         end
 
-        local success, savedData = false, nil
-
-        -- До 3 попыток чтения при временных сбоях сети DataStore
-        for attempt = 1, 3 do
-            success, savedData = pcall(function()
-                return PlayerDataStore:GetAsync(key)
-            end)
-            if success then break end
-            if attempt < 3 then
-                task.wait(1.0)
-            end
-        end
-
-        if success then
-            playerDataLoaded[player] = true
-            if type(savedData) == "table" then
-                if type(savedData.Cash) == "number" and savedData.Cash == savedData.Cash then
-                    cash.Value = math.clamp(math.floor(savedData.Cash), 0, 2000000000)
-                end
-
-                local normalized = RaidProgression.NormalizeStats(savedData.Raids, savedData.Streak)
-                raids.Value = normalized.Raids
-                streak.Value = normalized.Streak
-
-                if type(savedData.OwnedLoadouts) == "table" then
-                    local owned = { Default = true }
-                    for _, loadout in ipairs(Config.Loadouts) do
-                        if loadout.Cost > 0 and savedData.OwnedLoadouts[loadout.Id] == true then
-                            owned[loadout.Id] = true
-                        end
-                    end
-                    playerOwnedLoadouts[player] = owned
-                end
-
-                if type(savedData.Upgrades) == "table" then
-                    local upg = savedData.Upgrades
-                    playerUpgrades[player] = {
-                        Pockets = type(upg.Pockets) == "number" and math.clamp(math.floor(upg.Pockets), 0, 3) or 0,
-                        SmokeStarter = type(upg.SmokeStarter) == "number" and math.clamp(math.floor(upg.SmokeStarter), 0, 2) or 0,
-                        Battery = type(upg.Battery) == "number" and math.clamp(math.floor(upg.Battery), 0, 3) or 0,
-                    }
-                end
-
-                if type(savedData.Hideout) == "table" then
-                    playerHideoutData[player] = {
-                        Version = 1,
-                        Level = type(savedData.Hideout.Level) == "number" and math.clamp(math.floor(savedData.Hideout.Level), 1, 10) or 1,
-                    }
-                end
-
-                if type(savedData.Trophies) == "table" then
-                    playerTrophies[player] = savedData.Trophies
-                end
-
-                if type(savedData.Cosmetics) == "table" then
-                    playerCosmetics[player] = {
-                        Owned = type(savedData.Cosmetics.Owned) == "table" and savedData.Cosmetics.Owned or { DefaultGrapple = true },
-                        EquippedMask = savedData.Cosmetics.EquippedMask,
-                        EquippedGrapple = savedData.Cosmetics.EquippedGrapple or "DefaultGrapple",
-                    }
-                end
-
-                if type(savedData.HideoutDecos) == "table" then
-                    playerHideoutDecos[player] = savedData.HideoutDecos
-                end
-
-                local currentDay = ContractService.GetDayNumber()
-                if type(savedData.Contracts) == "table" and savedData.Contracts.Day == currentDay then
-                    playerContracts[player] = {
-                        Day = currentDay,
-                        Completed = type(savedData.Contracts.Completed) == "table" and savedData.Contracts.Completed or {},
-                        Progress = type(savedData.Contracts.Progress) == "table" and savedData.Contracts.Progress or {},
-                    }
-                else
-                    playerContracts[player] = {
-                        Day = currentDay,
-                        Completed = {},
-                        Progress = {},
-                    }
-                end
-            elseif type(savedData) == "number" then
-                cash.Value = math.clamp(math.floor(savedData), 0, 2000000000)
-            end
-        else
-            warn(string.format("[DataService] Failed to load data for %s after retries: %s", player.Name, tostring(savedData)))
-
-            -- Never enter session-only mode while this server may still own the persistent lock.
-            -- Studio can fall back only after the lock was successfully released.
-            if not releaseSessionLock(player) then
-                warn(string.format("[DataService] Refusing session-only fallback for %s because its session lock could not be released.", player.Name))
-                return false
-            end
-
-            local readFailureDecision = DataPersistenceLogic.ResolveReadFailureDecision(TEST_MODE)
-            if readFailureDecision.SessionOnly then
-                playerSessionOnlyMode[player] = true
-                playerDataLoaded[player] = true
-                warn("[DataService] Studio profile read failed; continuing with a session-only in-memory profile for " .. player.Name)
-                return true
-            end
-
+        -- Use exactly the record returned by the atomic lock acquisition.
+        if closing or player.Parent ~= _Players or not playerStats[player] then
+            releaseSessionLock(player)
             return false
         end
+        do
+            if type(savedData.Cash) == "number" and savedData.Cash == savedData.Cash then
+                cash.Value = math.clamp(math.floor(savedData.Cash), 0, 2000000000)
+            end
+
+            local normalized = RaidProgression.NormalizeStats(savedData.Raids, savedData.Streak)
+            raids.Value = normalized.Raids
+            streak.Value = normalized.Streak
+
+            if type(savedData.OwnedLoadouts) == "table" then
+                local owned = { Default = true }
+                for _, loadout in ipairs(Config.Loadouts) do
+                    if loadout.Cost > 0 and savedData.OwnedLoadouts[loadout.Id] == true then
+                        owned[loadout.Id] = true
+                    end
+                end
+                playerOwnedLoadouts[player] = owned
+            end
+
+            if type(savedData.Upgrades) == "table" then
+                local upg = savedData.Upgrades
+                playerUpgrades[player] = {
+                    Pockets = type(upg.Pockets) == "number" and math.clamp(math.floor(upg.Pockets), 0, 3) or 0,
+                    SmokeStarter = type(upg.SmokeStarter) == "number" and math.clamp(math.floor(upg.SmokeStarter), 0, 2) or 0,
+                    Battery = type(upg.Battery) == "number" and math.clamp(math.floor(upg.Battery), 0, 3) or 0,
+                }
+            end
+
+            if type(savedData.Hideout) == "table" then
+                playerHideoutData[player] = {
+                    Version = 1,
+                    Level = type(savedData.Hideout.Level) == "number" and math.clamp(math.floor(savedData.Hideout.Level), 1, 10) or 1,
+                }
+            end
+
+            if type(savedData.Trophies) == "table" then
+                playerTrophies[player] = savedData.Trophies
+            end
+
+            if type(savedData.Cosmetics) == "table" then
+                playerCosmetics[player] = {
+                    Owned = type(savedData.Cosmetics.Owned) == "table" and savedData.Cosmetics.Owned or { DefaultGrapple = true },
+                    EquippedMask = savedData.Cosmetics.EquippedMask,
+                    EquippedGrapple = savedData.Cosmetics.EquippedGrapple or "DefaultGrapple",
+                }
+            end
+
+            if type(savedData.HideoutDecos) == "table" then
+                playerHideoutDecos[player] = savedData.HideoutDecos
+            end
+
+            local currentDay = ContractService.GetDayNumber()
+            if type(savedData.Contracts) == "table" and savedData.Contracts.Day == currentDay then
+                playerContracts[player] = {
+                    Day = currentDay,
+                    Completed = type(savedData.Contracts.Completed) == "table" and savedData.Contracts.Completed or {},
+                    Progress = type(savedData.Contracts.Progress) == "table" and savedData.Contracts.Progress or {},
+                }
+            else
+                playerContracts[player] = {
+                    Day = currentDay,
+                    Completed = {},
+                    Progress = {},
+                }
+            end
+        end
+        playerStats[player] = { Cash = cash.Value, Raids = raids.Value, Streak = streak.Value }
+        playerDataLoaded[player] = true
     else
         local decision = DataPersistenceLogic.ResolveLoadDecision(TEST_MODE, false, false, false)
         if decision.SessionOnly then
@@ -656,6 +666,7 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         Contracts = playerContracts[player] or { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
     }
 
+    local ownershipLost = false
     local success, savedRecord = DataPersistenceLogic.ExecuteSaveWithRetry(3, function(_attempt: number)
         local callOk, recordOrErr = pcall(function()
             return PlayerDataStore:UpdateAsync("Player_" .. player.UserId, function(oldValue)
@@ -663,11 +674,30 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
                     return nil
                 end
 
-                if type(oldValue.Version) == "number" then
-                    dataToSave.Hideout.Version = math.max(dataToSave.Hideout.Version, oldValue.Version)
+                -- Keep extension fields when writing a profile from another version.
+                local merged = table.clone(oldValue)
+                for key, value in dataToSave do
+                    merged[key] = value
                 end
-                dataToSave._SessionLock = oldValue._SessionLock
-                return dataToSave
+                -- These two sections have no removable keys. Other sections (e.g.
+                -- equipped cosmetics) must still allow explicit removal.
+                for _, section in {"Upgrades", "Hideout"} do
+                    if type(oldValue[section]) == "table" then
+                        local fields = table.clone(oldValue[section])
+                        for key, value in dataToSave[section] do
+                            fields[key] = value
+                        end
+                        merged[section] = fields
+                    end
+                end
+                local hideout = oldValue.Hideout
+                if type(hideout) == "table" and type(hideout.Version) == "number" then
+                    merged.Hideout.Version = math.max(merged.Hideout.Version, hideout.Version)
+                end
+                if type(oldValue.Version) == "number" then
+                    merged.Hideout.Version = math.max(merged.Hideout.Version, oldValue.Version)
+                end
+                return merged
             end)
         end)
 
@@ -676,7 +706,8 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
             return false, recordOrErr, true
         end
 
-        if not DataPersistenceLogic.ValidateSessionLock(recordOrErr, sessionToken, 0) then
+        if not DataPersistenceLogic.ValidateSessionLock(recordOrErr, sessionToken, os.time()) then
+            ownershipLost = true
             return false, recordOrErr, false
         end
 
@@ -686,6 +717,9 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
     playerSaveInProgress[player] = nil
 
     if not success then
+        if ownershipLost and sessionToken then
+            loseOwnership(player, sessionToken)
+        end
         if type(savedRecord) == "string" then
             warn(string.format("[DataService] Failed to save data for %s after retries: %s", player.Name, savedRecord))
         else
@@ -729,8 +763,13 @@ local function finalizePlayerRemoval(player: Player)
     end
 
     if saved then
-        releaseSessionLock(player)
+        if not releaseSessionLock(player) and closing then
+            finalSaveFailed = true
+        end
     else
+        if closing then
+            finalSaveFailed = true
+        end
         -- Do not release a profile after a failed save. Let the lease expire so a
         -- reconnect cannot load stale data immediately after a transient failure.
         sessionTokens[player] = nil
@@ -759,7 +798,7 @@ function DataService.WaitForAllPendingRemovals(deadline: number)
 end
 
 function DataService.RemovePlayer(player: Player)
-    if playerRemovalInProgress[player] then return end
+    if playerRemovalInProgress[player] or playerDataLoaded[player] == nil then return end
     playerRemovalInProgress[player] = true
 
     -- PlayerRemoving must not clear profile tables while a purchase handler is saving or rolling back.
@@ -778,7 +817,21 @@ function DataService.RemovePlayer(player: Player)
     finalizePlayerRemoval(player)
 end
 
--- Периодический автосейв всех активных игроков каждые 180 секунд
+-- Share one finalizer with PlayerRemoving, including delayed purchase rollback.
+function DataService.CloseProfiles(players: {Player}, deadline: number): boolean
+    closing = true
+    for _, player in players do
+        if playerDataLoaded[player] then
+            task.spawn(function()
+                DataService.RemovePlayer(player)
+            end)
+        end
+    end
+    DataService.WaitForAllPendingRemovals(deadline)
+    return not finalSaveFailed and next(playerRemovalInProgress) == nil
+end
+
+-- Periodic autosave
 task.spawn(function()
     while true do
         task.wait(180)
