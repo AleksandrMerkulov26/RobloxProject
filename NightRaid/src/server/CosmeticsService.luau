@@ -109,7 +109,6 @@ function CosmeticsService.Init()
             return
         end
 
-        local previousCash = cash.Value
         cash.Value -= item.Cost
         cos.Owned[item.Id] = true
 
@@ -118,14 +117,14 @@ function CosmeticsService.Init()
         elseif item.Category == "Grapple" then
             cos.EquippedGrapple = item.Id
         else
-            cash.Value = previousCash
+            cash.Value += item.Cost
             DataService.ReleasePurchaseLock(player)
             return
         end
 
         DataService.SetCosmetics(player, cos)
         if DataService.IsPersistenceAvailable(player) and not DataService.SavePlayerData(player, true) then
-            cash.Value = previousCash
+            cash.Value += item.Cost
             -- Restore the exact pre-purchase cosmetics state.
             DataService.SetCosmetics(player, previousCosmetics)
             notifySaveFailure(player)

@@ -44,6 +44,10 @@ local function server(db, token, studio)
             error("simulated throttling")
         end
         local value = transform(copy(db.value))
+        if db.deferCommit then
+            db.late = transform
+            error("timeout after transform, commit still pending")
+        end
         if value ~= nil then db.value = copy(value) end
         if (db.lost or 0) > 0 then
             db.lost -= 1
@@ -81,6 +85,7 @@ local function server(db, token, studio)
         end},
         game = {GetService = function(_,k) return services[k] end},
         script = {Parent = lookup}, require = function(k) return assert(modules[k], k) end,
+        Random = {new = function() return {NextInteger = function(_,low) return low end} end},
         Color3 = roblox.Color3, Vector3 = roblox.Vector3, Enum = roblox.Enum,
         os = {time = function() return 100000 + (db.now or 0) end, clock = function() return db.now or 0 end},
         print = noop, warn = noop,
@@ -302,8 +307,12 @@ for _,spec in {{"BuyCosmetic","Balaclava"}, {"SelectLoadout","Scout"}} do
         local a,p,c,_,_,_,handlers = server(db,"A")
         assert(a.LoadPlayerData(p))
         db.errors = 3
-        handlers[spec[1]](p,spec[2])
-        assert(db.errors == 0 and c.Value == 100000)
+        db.onWait = function()
+        db.onWait = nil
+        assert(a.CheckAndCompleteContract(p,"LootValue1500",1500))
+    end
+    handlers[spec[1]](p,spec[2])
+        assert(db.errors == 0 and c.Value == 100500)
         assert(not a.GetCosmetics(p).Owned.Balaclava and not a.GetOwnedLoadouts(p).Scout)
         assert(a.TryAcquirePurchaseLock(p))
     end)
@@ -370,8 +379,12 @@ test("dealer purchase rollback in the actual server callback", function()
                 Connect = function(_,callback) fn = callback end}}},
     }})()
     db.errors = 3
+    db.onWait = function()
+        db.onWait = nil
+        assert(a.CheckAndCompleteContract(p,"LootValue1500",1500))
+    end
     fn(p,"ArmoredDoor")
-    assert(db.errors == 0 and c.Value == 100000 and not a.GetHideoutDecos(p).ArmoredDoor)
+    assert(db.errors == 0 and c.Value == 100500 and not a.GetHideoutDecos(p).ArmoredDoor)
     assert(a.TryAcquirePurchaseLock(p))
 end)
 test("release failure blocks rejoin until lease expiry", function()
@@ -415,5 +428,56 @@ test("unverifiable purchase cannot be overwritten by removal", function()
     a.RemovePlayer(p)
     assert(db.value.Cash == 9500 and db.value.Upgrades.Pockets == 1)
 end)
+for _, failed in {false,true} do
+    test("contract during purchase + autosave, rollback="..tostring(failed), function()
+        local db = {value = 10000}
+        local a,p,c,threads,buy = server(db,"A")
+        assert(a.LoadPlayerData(p))
+        db.pause, db.errors = true, if failed then 3 else 0
+        local purchase = coroutine.create(function() buy(p,"Pockets") end)
+        assert(resume(purchase) == "network")
+        local ok,reward = a.CheckAndCompleteContract(p,"LootValue1500",1500)
+        assert(ok and reward == 500)
+        local inconsistent = false
+        db.onWait = function()
+            db.onWait = nil
+            resume(purchase)
+            inconsistent = not failed and db.value.Contracts.Completed.LootValue1500 == true
+        end
+        resume(threads[1])
+        assert(not inconsistent, "contract marked complete without corresponding credit")
+        local expected = if failed then 10500 else 10000
+        assert(c.Value == expected and db.value.Cash == expected, tostring(c.Value).."/"..tostring(db.value.Cash))
+        assert(db.value.Contracts.Completed.LootValue1500 and not a.CheckAndCompleteContract(p,"LootValue1500",1500))
+        assert(db.value.Upgrades.Pockets == (if failed then 0 else 1))
+    end)
+end
+for _, takeover in {false,true} do
+    test("uncertain read followed by delayed transform, takeover="..tostring(takeover), function()
+        local db = {value = 10000}
+        local a,p,_,_,buy = server(db,"A")
+        assert(a.LoadPlayerData(p))
+        db.deferCommit, db.readError = true,true
+        buy(p,"Pockets")
+        assert(p.kicked and not a.IsDataLoaded(p))
+        a.RemovePlayer(p)
+        db.deferCommit, db.readError = false,false
+        assert(db.value.Cash == 10000)
+        if takeover then
+            db.now = 181
+            local b,q,c = server(db,"B")
+            assert(b.LoadPlayerData(q))
+            c.Value = 11000
+            assert(b.SavePlayerData(q))
+        end
+        local changed = db.late(copy(db.value))
+        if changed then db.value = copy(changed) end
+        if takeover then
+            assert(not changed and db.value.Cash == 11000 and db.value._SessionLock.Token == "B")
+        else
+            assert(db.value.Cash == 9500 and db.value.Upgrades.Pockets == 1)
+        end
+    end)
+end
 print(count,"scenarios",failures,"failures")
 assert(failures == 0)

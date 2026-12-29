@@ -693,7 +693,7 @@ Remotes.BuyHideoutDeco.OnServerEvent:Connect(function(player: Player, decoId: an
     if unlocked then
         cash.Value = newCash
         if DataService.IsPersistenceAvailable(player) and not DataService.SavePlayerData(player, true) then
-            cash.Value = previousCash
+            cash.Value += previousCash - newCash
             DataService.SetHideoutDecos(player, previousDecos)
             Remotes.HideoutDecoUpdated:FireClient(player, previousDecos)
             Remotes.InventoryUpdated:FireClient(

@@ -658,6 +658,9 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
 
     local normalized = RaidProgression.NormalizeStats(raidsValue, streakValue)
 
+    -- Contract rewards can arrive while UpdateAsync yields. Snapshot their
+    -- completion flags at the same instant as Cash, including across retries.
+    local contracts = playerContracts[player]
     local dataToSave: { [string]: any } = {
         Cash = math.max(0, math.floor(cashValue)),
         Raids = normalized.Raids,
@@ -675,7 +678,11 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         Trophies = playerTrophies[player] or {},
         Cosmetics = playerCosmetics[player] or { Owned = { DefaultGrapple = true }, EquippedMask = nil, EquippedGrapple = "DefaultGrapple" },
         HideoutDecos = playerHideoutDecos[player] or {},
-        Contracts = playerContracts[player] or { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
+        Contracts = if contracts then {
+            Day = contracts.Day,
+            Completed = table.clone(contracts.Completed),
+            Progress = table.clone(contracts.Progress),
+        } else { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
     }
 
     local submitted: any = nil
