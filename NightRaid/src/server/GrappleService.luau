@@ -42,7 +42,9 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
         if typeof(start) ~= "boolean" then return end
         local current = pulls[player]
         if not start then
-            if current then finish(player, current, false, effect) end
+            if current then
+                finish(player, current, false, effect)
+            end
             return
         end
         if current or not allowed(player) or not finite(target) then return end
@@ -93,18 +95,18 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
         for player, pull in pulls do
             local root = pull.root
             local distance = (pull.target - root.Position).Magnitude
+            local now = os.clock()
+            if distance < pull.bestDistance - 0.05 then
+                pull.bestDistance = distance
+                pull.lastProgress = now
+            end
             if not allowed(player) or not player.Character or root.Parent ~= player.Character
                 or pull.hum.Health <= 0 or not pull.anchor:IsDescendantOf(workspace)
-                or os.clock() - pull.started >= 1.8 or not root:CanSetNetworkOwnership()
+                or now - pull.started >= 1.8 or now - pull.lastProgress > 0.4 or not root:CanSetNetworkOwnership()
                 or root:GetNetworkOwner() ~= nil then
                 finish(player, pull, false, effect)
             elseif distance <= 7 then
                 finish(player, pull, true, effect)
-            elseif distance < pull.bestDistance - 0.05 then
-                pull.bestDistance = distance
-                pull.lastProgress = os.clock()
-            elseif os.clock() - pull.lastProgress > 0.4 then
-                finish(player, pull, false, effect)
             end
         end
     end)
