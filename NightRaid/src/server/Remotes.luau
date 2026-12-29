@@ -36,7 +36,6 @@ Remotes.DropItem = getOrCreate("DropItem", "RemoteEvent") :: RemoteEvent
 Remotes.SelectLoadout = getOrCreate("SelectLoadout", "RemoteEvent") :: RemoteEvent
 Remotes.LoadoutApplied = getOrCreate("LoadoutApplied", "RemoteEvent") :: RemoteEvent
 Remotes.LoadoutsUpdated = getOrCreate("LoadoutsUpdated", "RemoteEvent") :: RemoteEvent
-Remotes.MakeNoise = getOrCreate("MakeNoise", "RemoteEvent") :: RemoteEvent
 Remotes.ShowRaidSummary = getOrCreate("ShowRaidSummary", "RemoteEvent") :: RemoteEvent
 Remotes.ThrowSmoke = getOrCreate("ThrowSmoke", "RemoteEvent") :: RemoteEvent
 Remotes.FireTaser = getOrCreate("FireTaser", "RemoteEvent") :: RemoteEvent
