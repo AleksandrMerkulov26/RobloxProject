@@ -27,6 +27,11 @@ end)
 
 -- Optional one-shot fault injection in the test place, never in the game build.
 local adapter = {}
+function adapter:GetAsync(key, options)
+    sample("verify")
+    return store:GetAsync(key, options)
+end
+
 function adapter:UpdateAsync(key, transform)
     local remaining = script:GetAttribute("FailNext")
     if type(remaining) == "number" and remaining > 0 then

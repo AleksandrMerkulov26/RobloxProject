@@ -26,7 +26,11 @@ local function server(db, token, studio)
     function stats:FindFirstChild(k) return self[k] end
     function p:FindFirstChild(k) if k == "leaderstats" then return stats end end
     local store = {}
-    function store:GetAsync() return copy(db.stale or db.value) end
+    function store:GetAsync(_, options)
+        if db.readError then error("verification unavailable") end
+        if options and options.UseCache == false then return copy(db.value) end
+        return copy(db.stale or db.value)
+    end
     function store:UpdateAsync(key, transform)
         assert(key == "Player_12")
         db.calls = (db.calls or 0) + 1
@@ -41,6 +45,10 @@ local function server(db, token, studio)
         end
         local value = transform(copy(db.value))
         if value ~= nil then db.value = copy(value) end
+        if (db.lost or 0) > 0 then
+            db.lost -= 1
+            error("simulated lost acknowledgement")
+        end
         return value
     end
     local lookup = {FindFirstChild = noop}
@@ -67,6 +75,10 @@ local function server(db, token, studio)
             BuyUpgrade = {OnServerEvent = {Connect = function(_,fn) buy = fn end}}},
     }
     local env = {
+        Instance = {new = function(kind)
+            assert(kind == "DataStoreGetOptions")
+            return {UseCache = true}
+        end},
         game = {GetService = function(_,k) return services[k] end},
         script = {Parent = lookup}, require = function(k) return assert(modules[k], k) end,
         Color3 = roblox.Color3, Vector3 = roblox.Vector3, Enum = roblox.Enum,
@@ -380,6 +392,28 @@ test("release failure blocks rejoin until lease expiry", function()
     assert(not b.LoadPlayerData(q))
     db.now = 181
     assert(b.LoadPlayerData(q) and d.Value == 80)
+end)
+for n = 1,3 do
+    test("committed purchase survives "..n.." lost responses", function()
+        local db = {value = 10000, stale = {Cash = 10000}}
+        local a,p,c,_,buy = server(db,"A")
+        assert(a.LoadPlayerData(p))
+        db.lost = n
+        buy(p,"Pockets")
+        assert(c.Value == 9500 and a.GetUpgrades(p).Pockets == 1)
+        a.RemovePlayer(p)
+        assert(db.value.Cash == 9500 and db.value.Upgrades.Pockets == 1)
+    end)
+end
+test("unverifiable purchase cannot be overwritten by removal", function()
+    local db = {value = 10000}
+    local a,p,_,_,buy = server(db,"A")
+    assert(a.LoadPlayerData(p))
+    db.lost, db.readError = 3, true
+    buy(p,"Pockets")
+    assert(p.kicked and not a.IsDataLoaded(p))
+    a.RemovePlayer(p)
+    assert(db.value.Cash == 9500 and db.value.Upgrades.Pockets == 1)
 end)
 print(count,"scenarios",failures,"failures")
 assert(failures == 0)

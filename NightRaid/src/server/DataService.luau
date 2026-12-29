@@ -575,6 +575,18 @@ function DataService.LoadPlayerData(player: Player): boolean
     return playerDataLoaded[player] == true
 end
 
+local function sameValue(a: any, b: any): boolean
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" then return false end
+    for key, value in a do
+        if not sameValue(value, b[key]) then return false end
+    end
+    for key in b do
+        if a[key] == nil then return false end
+    end
+    return true
+end
+
 function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): boolean
     if playerSessionOnlyMode[player] then
         return false
@@ -666,6 +678,7 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
         Contracts = playerContracts[player] or { Day = ContractService.GetDayNumber(), Completed = {}, Progress = {} },
     }
 
+    local submitted: any = nil
     local ownershipLost = false
     local success, savedRecord = DataPersistenceLogic.ExecuteSaveWithRetry(3, function(_attempt: number)
         local callOk, recordOrErr = pcall(function()
@@ -697,6 +710,9 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
                 if type(oldValue.Version) == "number" then
                     merged.Hideout.Version = math.max(merged.Hideout.Version, oldValue.Version)
                 end
+                if isPurchaseSave then
+                    submitted = merged
+                end
                 return merged
             end)
         end)
@@ -713,6 +729,28 @@ function DataService.SavePlayerData(player: Player, isPurchaseSave: boolean?): b
 
         return true, recordOrErr, false
     end, task.wait)
+
+    -- A failed response can follow a committed purchase. Keep the save lock
+    -- until the uncached record confirms the result or the session is fenced.
+    if not success and submitted and not ownershipLost then
+        local readOk, current = pcall(function()
+            local options = Instance.new("DataStoreGetOptions")
+            options.UseCache = false
+            return PlayerDataStore:GetAsync("Player_" .. player.UserId, options)
+        end)
+        if not readOk or not DataPersistenceLogic.ValidateSessionLock(current, sessionToken, os.time()) then
+            ownershipLost = true
+            warn("[DataService] Purchase outcome uncertain; closing session to prevent overwrite.")
+        else
+            success = true
+            for _, field in {"Cash", "Upgrades", "OwnedLoadouts", "Cosmetics", "HideoutDecos"} do
+                if not sameValue(submitted[field], current[field]) then
+                    success = false
+                    break
+                end
+            end
+        end
+    end
 
     playerSaveInProgress[player] = nil
 
