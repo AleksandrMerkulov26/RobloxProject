@@ -24,6 +24,7 @@ local CoopService = require(script:WaitForChild("CoopService"))
 local ReplayService = require(script:WaitForChild("ReplayService"))
 local CosmeticsService = require(script:WaitForChild("CosmeticsService"))
 local LeaderboardService = require(script:WaitForChild("LeaderboardService"))
+local RaidCleanup = require(script:WaitForChild("RaidCleanup"))
 
 -- Инициализация систем
 UpgradeService.Init()
@@ -166,6 +167,8 @@ RoundController.SetDependencies({
     IsPlayerEliminated = isPlayerEliminated,
     ResetPlayerForRound = function(player: Player)
         CoopService.ClearDowned(player)
+        RaidCleanup.StripPlayerRaidTools(player)
+        player:SetAttribute("IsCrouched", false)
         eliminatedPlayers[player] = false
         player:SetAttribute("Eliminated", false)
         LootService.ResetForRound(player)
@@ -230,6 +233,8 @@ local function handlePlayerElimination(player: Player, hrpPosition: Vector3)
         local curLoadout = LoadoutService.GetActiveLoadout(player)
         AnalyticsService.OnPlayerEliminated(player, "GuardOrHazard", curLoadout.Id)
     end
+
+    RaidCleanup.CleanupPlayerForElimination(player)
 
     local inv = LootService.GetInventory(player)
     local shouldDrop = inv and RaidProgression.ShouldDropLoot(phase, inv.Escaped, #inv.Items) or false
@@ -751,6 +756,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 
     RoundController.OnPlayerRemoving(player)
     CoopService.ClearDowned(player)
+    RaidCleanup.StripPlayerRaidTools(player)
     DataService.RemovePlayer(player)
 
     local hideout = playerHideouts[player]
