@@ -419,6 +419,12 @@ expect("rescuer A completes after fixed 3.0s hold", CoopLogic.CanCompleteHold(ho
 CoopLogic.EndHold(holdMap, "RescuerA")
 expect("cancelled or consumed hold cannot re-trigger", CoopLogic.CanCompleteHold(holdMap, "RescuerA", 15.0), false)
 expect("rescuer B still completes independently at 3.0s", CoopLogic.CanCompleteHold(holdMap, "RescuerB", 13.5), true)
+local released = {RescuerB = 13.49}
+expect("release before trigger", CoopLogic.ConsumeReviveHold(holdMap, released, "RescuerB", 13.5), true)
+expect("release consumed once", CoopLogic.ConsumeReviveHold(holdMap, released, "RescuerB", 13.51), false)
+expect("short release never matures", CoopLogic.ConsumeReviveHold({A=0}, {A=2.8}, "A", 2.9), false)
+expect("expired release", CoopLogic.ConsumeReviveHold({A=0}, {A=3}, "A", 3.2), false)
+expect("trigger before release", CoopLogic.ConsumeReviveHold({A=0}, {}, "A", 3), true)
 expect("support role restores 75 HP on revive", CoopLogic.GetReviveHealth("Support"), 75)
 expect("default role restores 45 HP on revive", CoopLogic.GetReviveHealth("Default"), 45)
 

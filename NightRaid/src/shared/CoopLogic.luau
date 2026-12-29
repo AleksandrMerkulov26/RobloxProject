@@ -27,6 +27,17 @@ function CoopLogic.CanCompleteHold(
     return (now - startedAt) >= (duration - CoopLogic.HOLD_TOLERANCE)
 end
 
+-- Studio can deliver HoldEnded immediately before Triggered. Freeze elapsed
+-- time at release so a short hold cannot mature while waiting for Triggered.
+function CoopLogic.ConsumeReviveHold(starts: { [any]: number }, releases: { [any]: number }, rescuer: any, now: number): boolean
+    local released = releases[rescuer]
+    local valid = (not released or (now >= released and now - released <= CoopLogic.HOLD_TOLERANCE))
+        and CoopLogic.CanCompleteHold(starts, rescuer, released or now)
+    starts[rescuer] = nil
+    releases[rescuer] = nil
+    return valid
+end
+
 function CoopLogic.GetReviveHealth(rescuerRole: string?): number
     if rescuerRole == "Support" then
         return 75

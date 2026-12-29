@@ -589,18 +589,6 @@ Remotes.ThrowSmoke.OnServerEvent:Connect(function(player: Player)
     end)
 end)
 
-Remotes.MakeNoise.OnServerEvent:Connect(function(player: Player)
-    if not activeRaider(player) or CoopService.IsDowned(player) then return end
-    if not canPerformAction(player, "MakeNoise", 0.75) then return end
-
-    local char = player.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid or humanoid.Health <= 0 then return end
-
-    GuardAI.RegisterNoise(hrp.Position, 40)
-end)
-
 Remotes.ToggleCrouch.OnServerEvent:Connect(function(player: Player, isCrouched: any)
     if typeof(isCrouched) ~= "boolean" then return end
     if not activeRaider(player) or CoopService.IsDowned(player) then return end
@@ -639,33 +627,12 @@ Remotes.RadioPing.OnServerEvent:Connect(function(player: Player, pingPos: any, p
     end
 end)
 
-Remotes.GrappleEffect.OnServerEvent:Connect(function(player: Player, targetPos: any, isActive: any)
-    if typeof(isActive) ~= "boolean" then return end
-    if player.Parent ~= Players then return end
-
-    if not activeRaider(player) or CoopService.IsDowned(player) then return end
-
-    local char = player.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-    local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not humanoid or humanoid.Health <= 0 then return end
-
-    -- The grapple is cosmetic replication; rate-limit both start and stop
-    -- messages so a client cannot flood every other player's client.
-    if not canPerformAction(player, "GrappleEffect", 0.15) then return end
-
-    if isActive then
-        if not isFiniteVector3(targetPos) then return end
-
-        local curLoadout = LoadoutService.GetActiveLoadout(player)
-        local maxDist = (curLoadout.GrappleDistance or 150) + 15
-        if (hrp.Position - targetPos).Magnitude > maxDist then return end
-
-        Remotes.GrappleEffect:FireAllClients(player, targetPos, true)
-    else
-        Remotes.GrappleEffect:FireAllClients(player, Vector3.zero, false)
-    end
-end)
+local GrappleService = require(script:WaitForChild("GrappleService"))
+GrappleService.bind(Remotes.GrappleEffect, function(player: Player)
+    return player:GetAttribute("RaidParticipant") == true and activeRaider(player)
+        and RaidProgression.ShouldEliminate(Remotes.CurrentPhase.Value)
+        and not CoopService.IsDowned(player)
+end, LoadoutService.GetActiveLoadout, canPerformAction, isFiniteVector3, GuardAI.RegisterNoise)
 
 -- Revive is handled server-side via CoopService ProximityPrompt hold validation;
 -- reject direct client RevivePlayer remote triggers to prevent hold-duration bypass.

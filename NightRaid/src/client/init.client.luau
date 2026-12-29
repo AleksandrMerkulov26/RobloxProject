@@ -35,7 +35,6 @@ local selectLoadoutEvent = networkFolder:WaitForChild("SelectLoadout") :: Remote
 local loadoutsUpdatedEvent = networkFolder:WaitForChild("LoadoutsUpdated") :: RemoteEvent
 local getOwnedLoadoutsFunction = networkFolder:WaitForChild("GetOwnedLoadouts") :: RemoteFunction
 local loadoutAppliedEvent = networkFolder:WaitForChild("LoadoutApplied") :: RemoteEvent
-local makeNoiseEvent = networkFolder:WaitForChild("MakeNoise") :: RemoteEvent
 local raidSummaryEvent = networkFolder:WaitForChild("ShowRaidSummary") :: RemoteEvent
 local throwSmokeEvent = networkFolder:WaitForChild("ThrowSmoke") :: RemoteEvent
 local fireTaserEvent = networkFolder:WaitForChild("FireTaser") :: RemoteEvent
@@ -217,64 +216,15 @@ end
 -- ==========================================
 -- КРЮК-КОШКА (КЛАВИША Q)
 -- ==========================================
-local isGrappling = false
-local alignPos: AlignPosition? = nil
-local activeBeam: Beam? = nil
-local ropePart: Part? = nil
-local updateConn: RBXScriptConnection? = nil
-
-local function StopGrapple(boost: boolean)
-    if not isGrappling then return end
-    isGrappling = false
-
-    if updateConn then
-        updateConn:Disconnect()
-        updateConn = nil
-    end
-
-    local char = player.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if hum then
-        hum.AutoRotate = true
-        hum.PlatformStand = false
-    end
-
-    if hrp then
-        hrp.AssemblyAngularVelocity = Vector3.zero
-        if boost then
-            local fwd = workspace.CurrentCamera.CFrame.LookVector
-            hrp.AssemblyLinearVelocity = Vector3.new(fwd.X * 25, 30, fwd.Z * 25)
-        else
-            local v = hrp.AssemblyLinearVelocity
-            hrp.AssemblyLinearVelocity = Vector3.new(v.X * 0.5, math.clamp(v.Y, -20, 20), v.Z * 0.5)
-        end
-    end
-
-    if alignPos then
-        alignPos:Destroy()
-        alignPos = nil
-    end
-    if activeBeam then
-        activeBeam:Destroy()
-        activeBeam = nil
-    end
-    if ropePart then
-        ropePart:Destroy()
-        ropePart = nil
-    end
-
-    grappleEffectEvent:FireServer(Vector3.zero, false)
-end
-
+-- Q must cancel even while the server's start confirmation is in flight.
+local grappleRequested = false
 local function FireGrapple()
     if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not hum or hum.Health <= 0 or isGrappling then return end
+    if not hrp or not hum or hum.Health <= 0 or grappleRequested then return end
 
     local cam = workspace.CurrentCamera
     local vSize = cam.ViewportSize
@@ -288,82 +238,17 @@ local function FireGrapple()
     local hit = workspace:Raycast(centerRay.Origin, centerRay.Direction * maxDist, rayParams)
     if not hit or not hit.Instance then return end
 
-    local targetPos = hit.Position
-    isGrappling = true
-
-    grappleEffectEvent:FireServer(targetPos, true)
-    PlayLocalSFX("Grapple")
-    makeNoiseEvent:FireServer()
-
-    local newRope = Instance.new("Part")
-    newRope.Size = Vector3.new(0.5, 0.5, 0.5)
-    newRope.Position = targetPos
-    newRope.Anchored = true
-    newRope.CanCollide = false
-    newRope.Transparency = 1
-    newRope.Parent = workspace
-    ropePart = newRope
-
-    local att0 = Instance.new("Attachment")
-    att0.Parent = hrp
-    local att1 = Instance.new("Attachment")
-    att1.Parent = newRope
-
-    local newBeam = Instance.new("Beam")
-    newBeam.Attachment0 = att0
-    newBeam.Attachment1 = att1
-    newBeam.Width0 = 0.2
-    newBeam.Width1 = 0.1
-    newBeam.Color = ColorSequence.new(Color3.fromRGB(0, 255, 180))
-    newBeam.FaceCamera = true
-    newBeam.LightEmission = 1
-    newBeam.Parent = hrp
-    activeBeam = newBeam
-
-    local newAlignPos = Instance.new("AlignPosition")
-    newAlignPos.Mode = Enum.PositionAlignmentMode.TwoAttachment
-    newAlignPos.Attachment0 = att0
-    newAlignPos.Attachment1 = att1
-    newAlignPos.MaxForce = 1e6
-    newAlignPos.MaxVelocity = currentLoadout.GrappleSpeed or Config.GrapplePullSpeed
-    newAlignPos.Responsiveness = 45
-    newAlignPos.Parent = hrp
-    alignPos = newAlignPos
-
-    hum.AutoRotate = false
-
-    local startTime = os.clock()
-    local lastDist = (targetPos - hrp.Position).Magnitude
-
-    updateConn = RunService.Heartbeat:Connect(function()
-        if not isGrappling or not hrp.Parent then
-            StopGrapple(false)
-            return
-        end
-
-        local dist = (targetPos - hrp.Position).Magnitude
-        local elapsed = os.clock() - startTime
-
-        if dist <= 7.0 then
-            StopGrapple(true)
-            return
-        end
-
-        if elapsed > 1.8 or (elapsed > 0.4 and math.abs(dist - lastDist) < 0.05) then
-            StopGrapple(false)
-            return
-        end
-
-        lastDist = dist
-    end)
+    grappleRequested = true
+    grappleEffectEvent:FireServer(hit.Position, true)
 end
 
--- Сетевая репликация троса крюка для других игроков в коопе
-local otherPlayerGrapples: { [Player]: { Rope: Part, Beam: Beam } } = {}
+-- Draw the same server-confirmed tether for the local player and teammates.
+local otherPlayerGrapples: { [Player]: { Rope: Part, Beam: Beam, Origin: Attachment } } = {}
 
 local function clearOtherPlayerGrapple(targetPlayer: Player)
     local existing = otherPlayerGrapples[targetPlayer]
     if existing then
+        existing.Origin:Destroy()
         if existing.Beam then existing.Beam:Destroy() end
         if existing.Rope then existing.Rope:Destroy() end
         otherPlayerGrapples[targetPlayer] = nil
@@ -373,7 +258,7 @@ end
 Players.PlayerRemoving:Connect(clearOtherPlayerGrapple)
 
 grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean)
-    if sourcePlayer == player then return end
+    if sourcePlayer == player then grappleRequested = isActive end
 
     clearOtherPlayerGrapple(sourcePlayer)
 
@@ -388,6 +273,8 @@ grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPo
         rPart.Position = targetPos
         rPart.Anchored = true
         rPart.CanCollide = false
+        rPart.CanQuery = false
+        rPart.CanTouch = false
         rPart.Transparency = 1
         rPart.Parent = workspace
 
@@ -415,7 +302,7 @@ grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPo
             task.delay(3, function() if sound.Parent then sound:Destroy() end end)
         end
 
-        otherPlayerGrapples[sourcePlayer] = { Rope = rPart, Beam = beam }
+        otherPlayerGrapples[sourcePlayer] = { Rope = rPart, Beam = beam, Origin = a0 }
     end
 end)
 
@@ -537,7 +424,7 @@ end)
 -- ==========================================
 local function handleGrappleAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
     if inputState == Enum.UserInputState.Begin then
-        if isGrappling then StopGrapple(false) else FireGrapple() end
+        if grappleRequested then grappleEffectEvent:FireServer(Vector3.zero, false) else FireGrapple() end
         return Enum.ContextActionResult.Sink
     end
     return Enum.ContextActionResult.Pass

@@ -24,6 +24,7 @@ local LearningGuardService = require(script.Parent:WaitForChild("LearningGuardSe
 local ContractService = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ContractService"))
 local LeaderboardService = require(script.Parent:WaitForChild("LeaderboardService"))
 local RaidCleanup = require(script.Parent:WaitForChild("RaidCleanup"))
+local GrappleService = require(script.Parent:WaitForChild("GrappleService"))
 
 local RoundController = {}
 type MapConfig = MapConfigs.MapConfig
@@ -431,6 +432,7 @@ function RoundController.StartGameLoop()
 
                             if rem <= 0 then
                                 inv.Escaped = true
+                                GrappleService.endRaidPull(player, Remotes.GrappleEffect)
                                 extractingPlayers[player] = nil
                                 Remotes.ExtractionProgress:FireClient(player, 0, true)
 
@@ -601,6 +603,8 @@ function RoundController.StartGameLoop()
             roundVaultUnlocked = false
             for _, player in Players:GetPlayers() do
                 if not raidParticipants[player] then continue end
+                player:SetAttribute("RaidParticipant", false)
+                GrappleService.endRaidPull(player, Remotes.GrappleEffect)
                 CoopService.ClearDowned(player)
                 RaidCleanup.StripPlayerRaidTools(player)
                 player:SetAttribute("IsCrouched", false)
@@ -639,7 +643,6 @@ function RoundController.StartGameLoop()
                 end
             end
 
-            for player in raidParticipants do player:SetAttribute("RaidParticipant", false) end
             raidParticipants = {}
 
             AnalyticsService.OnRaidEnded(escapedCount, eliminatedCount, escapedCount + eliminatedCount)
