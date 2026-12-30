@@ -407,6 +407,9 @@ function MapBuilder.BuildMap(
         table.insert(lootSpawnPoints, vLootPos)
     end
 
+    if mapConfig.Id == "Warehouse" then
+        facility:AddTag("WarehouseSlice")
+    end
     return lootSpawnPoints
 end
 
