@@ -106,12 +106,7 @@ mapRegistry["Warehouse"] = {
         -- Back the B-04 shutter at its original Z instead of moving it into the new entry lane.
         { Name = "BayPartition", Size = Vector3.new(54, 30, 2), Position = Vector3.new(-14, 15, -79), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
 
-        -- Офис диспетчера / охраны на возвышении (Security Office)
-        { Name = "OfficeFloor", Size = Vector3.new(28, 1, 22), Position = Vector3.new(-60, 12, -65), Color = Color3.fromRGB(55, 60, 70), Material = Enum.Material.Metal },
-        { Name = "OfficeWallS", Size = Vector3.new(28, 12, 1), Position = Vector3.new(-60, 18, -54), Color = Color3.fromRGB(60, 65, 75), Material = Enum.Material.Concrete },
-        { Name = "OfficeWallE", Size = Vector3.new(1, 12, 22), Position = Vector3.new(-46, 18, -65), Color = Color3.fromRGB(60, 65, 75), Material = Enum.Material.Concrete },
-        { Name = "OfficeWindow", Size = Vector3.new(18, 6, 1.2), Position = Vector3.new(-60, 16, -54), Color = Color3.fromRGB(130, 180, 210), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false },
-
+        -- Two levels, stairs, split window walls and route signage live in WarehouseLayout.
         -- Зона погрузки / перегородки зоны разгрузки
         { Name = "LoadingBayWall", Size = Vector3.new(3, 14, 50), Position = Vector3.new(40, 7, 30), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Metal },
     },
@@ -128,13 +123,14 @@ mapRegistry["Warehouse"] = {
         { Name = "UpperSouth", Size = Vector3.new(300, 2, 5), Position = Vector3.new(0, 43, 104) },
         { Name = "UpperWest", Size = Vector3.new(5, 2, 300), Position = Vector3.new(-104, 45, 0) },
         { Name = "UpperEast", Size = Vector3.new(5, 2, 300), Position = Vector3.new(104, 45, 0) },
-        { Name = "BeamNorth", Size = Vector3.new(300, 2, 4), Position = Vector3.new(0, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamNorth", Size = Vector3.new(161, 2, 4), Position = Vector3.new(-69.5, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamNorth", Size = Vector3.new(127, 2, 4), Position = Vector3.new(86.5, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
         { Name = "BeamSouth", Size = Vector3.new(300, 2, 4), Position = Vector3.new(0, 26, 40), Color = Color3.fromRGB(80, 85, 95) },
         { Name = "BeamCenter", Size = Vector3.new(4, 2, 300), Position = Vector3.new(0, 26, 0), Color = Color3.fromRGB(70, 75, 85) },
     },
     Containers = {
         { Pos = Vector3.new(55, 6, 40), Size = Vector3.new(14, 12, 28), Color = Color3.fromRGB(150, 45, 45) },
-        { Pos = Vector3.new(55, 18, 40), Size = Vector3.new(14, 12, 26), Color = Color3.fromRGB(45, 85, 155) },
+        { Pos = Vector3.new(-110, 6, 62), Size = Vector3.new(14, 12, 26), Color = Color3.fromRGB(45, 85, 155) },
         { Pos = Vector3.new(-55, 6, 45), Size = Vector3.new(28, 12, 14), Color = Color3.fromRGB(45, 125, 65) },
     },
     Shelves = {
@@ -145,27 +141,24 @@ mapRegistry["Warehouse"] = {
     },
     Props = {
         -- Паллеты и бочки в зоне погрузки и у стен
-        { Type = "PalletStack", Pos = Vector3.new(35, 1.5, 15) },
-        { Type = "PalletStack", Pos = Vector3.new(35, 1.5, 45) },
-        { Type = "BarrelStack", Pos = Vector3.new(20, 2.5, 50), Color = Color3.fromRGB(180, 45, 45) },
-        { Type = "BarrelStack", Pos = Vector3.new(-65, 2.5, 10), Color = Color3.fromRGB(45, 130, 60) },
-        { Type = "Crate", Pos = Vector3.new(-38, 2, -15), Color = Color3.fromRGB(160, 120, 75) },
-        { Type = "Crate", Pos = Vector3.new(-38, 2, 25), Color = Color3.fromRGB(160, 120, 75) },
-        { Type = "Desk", Pos = Vector3.new(-60, 13.5, -68) },
-        { Type = "ServerRack", Pos = Vector3.new(-70, 14, -68) },
+        { Type = "PalletStack", Pos = Vector3.new(35, 0.4, 15) },
+        { Type = "PalletStack", Pos = Vector3.new(35, 0.4, 45) },
+        { Type = "BarrelStack", Pos = Vector3.new(20, 2.1, 50), Color = Color3.fromRGB(180, 45, 45) },
+        { Type = "BarrelStack", Pos = Vector3.new(-65, 2.1, 10), Color = Color3.fromRGB(45, 130, 60) },
+        { Type = "Crate", Pos = Vector3.new(-38, 2.5, -15), Color = Color3.fromRGB(160, 120, 75) },
+        { Type = "Crate", Pos = Vector3.new(-38, 2.5, 25), Color = Color3.fromRGB(160, 120, 75) },
     },
     Catwalks = {
-        -- Подвесной мостик второго этажа вдоль северной стены с лестницей
-        { Pos = Vector3.new(0, 14, -65), Size = Vector3.new(90, 1.5, 8), StairsPos = Vector3.new(45, 7, -65) },
+        -- Connected walkways are built with their supporting structure.
     },
     Pipes = {
-        { From = Vector3.new(-78, 22, -70), To = Vector3.new(-78, 22, 70), Radius = 1.2, Color = Color3.fromRGB(185, 140, 35) },
+        { From = Vector3.new(-78, 32, -70), To = Vector3.new(-78, 32, 70), Radius = 1.2, Color = Color3.fromRGB(185, 140, 35) },
         { From = Vector3.new(-150, 24, 0), To = Vector3.new(150, 24, 0), Radius = 1.0, Color = Color3.fromRGB(90, 95, 105) },
     },
     Lamps = {
-        Vector3.new(0, 22, -78), Vector3.new(0, 22, 149.5),
+        Vector3.new(0, 22, -77.49), Vector3.new(0, 22, 149.5),
         Vector3.new(-148, 22, 0), Vector3.new(148, 22, 0),
-        Vector3.new(-60, 22, -65), Vector3.new(0, 22, 0),
+        Vector3.new(-60, 24.5, -65), Vector3.new(0, 22, 0),
     },
     Lasers = {
         -- Vault approach, north exit of B-04 and west gap between crate and rack.
@@ -184,7 +177,8 @@ mapRegistry["Warehouse"] = {
             { Name = "VaultWallE", Size = Vector3.new(2, 14, 20), Position = Vector3.new(70, 7, -30) },
             { Name = "VaultWallW", Size = Vector3.new(2, 14, 20), Position = Vector3.new(50, 7, -30) },
             { Name = "VaultWallN", Size = Vector3.new(20, 14, 2), Position = Vector3.new(60, 7, -40) },
-            { Name = "VaultRoof", Size = Vector3.new(20, 2, 20), Position = Vector3.new(60, 14, -30) },
+            { Name = "VaultLintel", Size = Vector3.new(22, 1, 2), Position = Vector3.new(60, 12.5, -20) },
+            { Name = "VaultRoof", Size = Vector3.new(22, 2, 22), Position = Vector3.new(60, 14, -30) },
         },
         LootPositions = {
             Vector3.new(60, 1.5, -30),
@@ -194,55 +188,36 @@ mapRegistry["Warehouse"] = {
     },
     ExtractionPos = Vector3.new(0, 4, 70),
     WeaponSpawns = {
-        Vector3.new(-60, 14, -68), -- В офисе охраны
-        Vector3.new(0, 15.5, -65),  -- На мостике
-        Vector3.new(-25, 19, -15),  -- На верхнем ярусе стеллажа
+        Vector3.new(-59, 12.8, -59),
+        Vector3.new(0, 12.8, -65),
+        Vector3.new(-25, 20.5, -25),
     },
     GuardSpawns = {
         Vector3.new(10, 3, 10),
     },
     GuardWaypoints = {
         Vector3.new(-35, 3, 40),
-        Vector3.new(-35, 3, -15),
+        Vector3.new(-32, 3, -20),
         Vector3.new(20, 3, -15),
         Vector3.new(40, 3, -15),
-        Vector3.new(40, 3, 45),
+        Vector3.new(29, 3, 45),
         Vector3.new(0, 3, 15),
     },
     KeycardSpawns = {
-        Vector3.new(-60, 14.5, -68), -- На столе в офисе охраны
+        Vector3.new(-60, 15.92, -67), -- reception counter
         Vector3.new(-23.6, 14.32, 35.3), -- На крайнем ящике низкого ряда (12 + 2.2 + зазор)
     },
     AdditionalLootSpawns = {
-        Vector3.new(-25, 6.5, -15),
-        Vector3.new(-25, 12.5, -15),
-        Vector3.new(5, 7.95, -25.3),
-        Vector3.new(5, 12.95, -4.7),
-        Vector3.new(-25, 6.95, 14.7),
-        Vector3.new(35, 2.5, 15),
-        Vector3.new(55, 12.5, 40),
+        -- One relocated roll per destination, preserving the original total.
+        Vector3.new(0, 2.9, -120),
+        Vector3.new(-93, 4.9, 8),
+        Vector3.new(97, 2.9, 41),
+        Vector3.new(-55, 13.4, -65),
+        Vector3.new(92, 0.9, -85),
+        Vector3.new(-75, 4.9, 105),
+        Vector3.new(35, 4.1, 15),
     }
 }
-
--- Leave the central spawn corridor clear. Props add cover without adding loot rolls.
-do
-    local warehouse = mapRegistry["Warehouse"]
-    for _,side in ipairs({-1, 1}) do
-        for _,z in ipairs({-105, -40, 40, 105}) do
-            table.insert(warehouse.Lamps, Vector3.new(side * 148, 18, z))
-            table.insert(warehouse.Props, { Type = "Crate", Pos = Vector3.new(side * 120, 2.5, z) })
-            table.insert(warehouse.Props, { Type = "PalletStack", Pos = Vector3.new(side * 113, .4, z) })
-        end
-        for _,x in ipairs({-96, -40, 0, 40, 96}) do
-            if x ~= 0 or side < 0 then
-                table.insert(warehouse.Lamps, Vector3.new(x, 18, side * 149.5))
-            end
-        end
-        for _,x in ipairs({-64, -32, 32, 64}) do
-            table.insert(warehouse.Props, { Type = "Crate", Pos = Vector3.new(x, 2.5, side * 110) })
-        end
-    end
-end
 
 -- =========================================================================
 -- 2. КАРТА: ARCHIVE VAULT ("Депозитарий Centurion")

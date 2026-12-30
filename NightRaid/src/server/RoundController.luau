@@ -332,7 +332,12 @@ function RoundController.StartGameLoop()
             for player, _ in raidParticipants do
                 if player.Parent == Players then
                     if player.Character then
-                        player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+                        if selectedMap.Id == "Warehouse" then
+                            local start = Vector3.new(math.random(-6, 6), 3, -135)
+                            player.Character:PivotTo(CFrame.lookAt(start, Vector3.new(0, 3, -95)))
+                        else
+                            player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+                        end
                     end
                     Remotes.InventoryUpdated:FireClient(player, {}, {
                         Key = "MapAnnounce",
@@ -351,7 +356,10 @@ function RoundController.StartGameLoop()
             for _, pos in activeLootPositions do
                 local baseItem = Config.LootTable[math.random(1, #Config.LootTable)]
                 local item = NightEvents.ScaleLootValue(baseItem, nightEvent.LootValueMultiplier)
-                local offset = Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))
+                -- Warehouse shelf loads and vault slots have narrow, individually
+                -- reserved landing surfaces. Leave their edge clearance intact.
+                local spread = if selectedMap.Id == "Warehouse" then 1 else 3
+                local offset = Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
                 LootService.SpawnLootItem(item, clearLootPosition(pos + offset, lootParams))
             end
 

@@ -6,6 +6,7 @@ local Locale = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Lo
 local MapConfigs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapConfigs"))
 local PromptValidation = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PromptValidation"))
 local Remotes = require(script.Parent:WaitForChild("Remotes"))
+local WarehouseLayout = require(script.Parent:WaitForChild("WarehouseLayout"))
 type MapConfig = MapConfigs.MapConfig
 
 local MapBuilder = {}
@@ -233,7 +234,8 @@ function MapBuilder.BuildMap(
                 end
 
                 -- Точка лута на полке
-                table.insert(lootSpawnPoints, Vector3.new(sPos.X, curY + 2.5, sPos.Z))
+                local rise = if mapConfig.Id == "Warehouse" then 2.95 else 2.5
+                table.insert(lootSpawnPoints, Vector3.new(sPos.X, curY + rise, sPos.Z))
             end
         end
     end
@@ -408,6 +410,7 @@ function MapBuilder.BuildMap(
     end
 
     if mapConfig.Id == "Warehouse" then
+        WarehouseLayout.build(facility, vaultDoor)
         facility:AddTag("WarehouseSlice")
     end
     return lootSpawnPoints
