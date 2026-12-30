@@ -48,7 +48,9 @@ local function build(facility: Folder, vaultDoor: Part)
     -- The bottom of each centred mesh is on the given support plane.
     local function prop(key: string, size: Vector3, foot: Vector3, yaw: number?, trim: boolean?)
         local p = part(key, size, foot+V(0,size.Y/2,0), dark, metal, trim)
-        p.Transparency = 1
+        -- Keep collidable volumes readable before the mesh streams in and
+        -- when the client cannot allocate meshes. Decorative shells have no hitbox.
+        p.Transparency = if trim then 1 else 0
         p.CFrame *= CFrame.Angles(0,math.rad(yaw or 0),0)
         tag(p,key)
     end
@@ -145,8 +147,9 @@ local function build(facility: Folder, vaultDoor: Part)
     prop("Bin",bin,V(-27,0,-86))
     prop("Canister",extinguisher,V(9,1,-80.5),180,true)
     sign("A-01   /   RECEIVING",V(-1,15,-80.14),0,warm,26,4.7)
-    sign("B-04   →",V(6,9,-80.14),0,aqua,12,3.3)
-    sign("←   E-01",V(-8,9,-80.14),0,cold,12,3.3)
+    -- From the receiving floor the player looks along +Z, so +X is screen left.
+    sign("←   B-04",V(6,9,-80.14),0,aqua,12,3.3)
+    sign("E-01   →",V(-8,9,-80.14),0,cold,12,3.3)
     for _,side in {-1,1} do
         part("Apron",V(.42,.035,50),V(6*side,.025,-115),yellow,metal,true)
         for j=0,6 do
@@ -180,9 +183,10 @@ local function build(facility: Folder, vaultDoor: Part)
     glass.Transparency=.58
     part("OfficeLintel",V(16,3.5,1),V(-61,23.25,-53.5),steel)
     sign("E-01   /   ADMIN",V(-61,23.25,-52.87),180,cold,16,3.2)
+    part("DispatchFrame",V(16,3,1),V(-61,10,-53.5),dark)
     sign("DISPATCH",V(-61,10,-52.87),180,warm,14,2.6)
     prop("Desk",desk,V(-60,12.5,-73))
-    part("KeyCounter",V(6,3.3,1.8),V(-60,14.15,-67),rgb(122,83,60),Enum.Material.Wood)
+    part("KeyCounter",V(6,3.2,1.8),V(-60,14.1,-67),rgb(122,83,60),Enum.Material.Wood)
     part("KeyTrim",V(6,.12,1.8),V(-60,15.77,-67),steel)
     prop("Desk",desk,V(-65,0,-72))
     prop("Locker",locker,V(-70,12.5,-74.7))
@@ -230,8 +234,9 @@ local function build(facility: Folder, vaultDoor: Part)
     end
     part("HoistBlock",V(3,2,1.8),V(-14,26,-18),yellow)
     sign("05 T",V(-14,26,-17),180,warm,2.6,1.3)
-    ladder(99,-13,36)
-    ladder(-99,-13,36)
+    -- Keep the first metre of both landings clear of the service columns.
+    ladder(95,-13,36)
+    ladder(-97,-13,36)
     lamp(V(-42,25,-18),35,warm,34,1.6)
     lamp(V(51,25,-18),35,cold,36,1.4)
 
@@ -269,7 +274,7 @@ local function build(facility: Folder, vaultDoor: Part)
     end
     prop("Storage",cargo,V(-93,0,8))
     prop("Compressor",V(5.7,4.03,2.61),V(-117,0,9),90)
-    ladder(-123,15,20)
+    ladder(-123.5,15,20)
     -- D-03. Twins on a shared service wall, compressor and tool chests.
     bay("D-03   /   REPAIR",V(98,0,43),180,40,38,16,warm)
     for _,x in {90,105} do
@@ -279,7 +284,7 @@ local function build(facility: Folder, vaultDoor: Part)
     prop("Canister",extinguisher,V(89,1,23),180,true)
     prop("Freight",V(6,2,9),V(97,0,41))
     prop("Bin",bin,V(84,0,28))
-    ladder(119,49,18)
+    ladder(119.5,49,18)
     -- F-05. Monitoring suite and electrical isolation.
     bay("F-05   /   CCTV",V(89,0,-86),0,36,30,15,aqua)
     prop("Security",V(9,8,4),V(87,0,-98))
@@ -287,7 +292,7 @@ local function build(facility: Folder, vaultDoor: Part)
     prop("Locker",locker,V(73,0,-89),90)
     prop("Desk",desk,V(76,0,-78),90)
     prop("Camera",V(1.4,1.8,2.4),V(77,8,-69.3))
-    ladder(70,-81,16)
+    ladder(69.5,-81,16)
     -- G-07. The visual shutter lives on the original server-authoritative door.
     tag(vaultDoor,"Door")
     prop("Panel",V(1.7,3,.6),V(70,2,-19.67),0,true)
@@ -303,7 +308,7 @@ local function build(facility: Folder, vaultDoor: Part)
     prop("Storage",cargo,V(-75,0,105))
     prop("Panel",panel,V(-94,1,106),90,true)
     prop("Canister",extinguisher,V(-54,1,115),90,true)
-    ladder(-84,126,20)
+    ladder(-84,126.5,20)
 
     -- Return lane to extraction. Leave a 24-stud gap for the extraction pad.
     for _,side in {-1,1} do

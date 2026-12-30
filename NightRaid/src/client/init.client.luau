@@ -27,6 +27,30 @@ if not networkFolder then
 end
 
 local currentPhaseValue = networkFolder:WaitForChild("CurrentPhase") :: StringValue
+-- The phase and the server's spawn transform can arrive on different frames.
+-- Reorient the normal camera once, preserving zoom and subsequent player input.
+currentPhaseValue.Changed:Connect(function(phase)
+    if phase ~= "LootPhase" then return end
+    local deadline = os.clock() + 2
+    repeat
+        RunService.PreRender:Wait()
+        if currentPhaseValue.Value ~= "LootPhase" then return end
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local map = workspace:FindFirstChild("HeistFacility")
+        if map and map:HasTag("WarehouseSlice") and root and root:IsA("BasePart")
+            and player:GetAttribute("RaidParticipant") and math.abs(root.Position.Z + 135) < 6
+            and math.abs(root.Position.X) < 12 then
+            local camera = workspace.CurrentCamera
+            if not camera or camera.CameraType ~= Enum.CameraType.Custom then return end
+            local focus = root.Position + Vector3.new(0, 1.5, 0)
+            local direction = (Vector3.new(0, 1, -120) - focus).Unit
+            local zoom = math.min((camera.CFrame.Position - camera.Focus.Position).Magnitude, 11)
+            camera.CFrame = CFrame.lookAlong(focus - direction * zoom, direction)
+            return
+        end
+    until os.clock() > deadline
+end)
 local stateChangedEvent = networkFolder:WaitForChild("StateChanged") :: RemoteEvent
 local inventoryUpdatedEvent = networkFolder:WaitForChild("InventoryUpdated") :: RemoteEvent
 local extractionProgressEvent = networkFolder:WaitForChild("ExtractionProgress") :: RemoteEvent
@@ -218,6 +242,7 @@ end
 -- ==========================================
 -- Q must cancel even while the server's start confirmation is in flight.
 local grappleRequested = false
+local grappleCancelling = false
 local function FireGrapple()
     if player:GetAttribute("RaidParticipant") ~= true then return end
     if player:GetAttribute("IsDowned") == true or player:GetAttribute("Eliminated") == true then return end
@@ -233,6 +258,7 @@ local function FireGrapple()
     local rayParams = RaycastParams.new()
     rayParams.FilterDescendantsInstances = { char, lightAnchor }
     rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    rayParams.RespectCanCollide = true
 
     local maxDist = currentLoadout.GrappleDistance or Config.GrappleDistance
     local hit = workspace:Raycast(centerRay.Origin, centerRay.Direction * maxDist, rayParams)
@@ -246,16 +272,23 @@ end
 local GrappleView = require(script:WaitForChild("GrappleView"))
 GrappleView.bind()
 
-grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean, sourceCharacter: Model?)
+grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean,
+    sourceCharacter: Model?, origin: Vector3?, facility: Instance?)
     if not sourcePlayer or sourcePlayer.Parent ~= Players then return end
-    if isActive and sourceCharacter and sourceCharacter ~= sourcePlayer.Character then return end
-    if sourcePlayer == player then grappleRequested = isActive end
+    if sourcePlayer == player then
+        if isActive and grappleCancelling then return end
+        grappleRequested = isActive
+        if not isActive then
+            grappleCancelling = false
+        end
+    end
     GrappleView.clear(sourcePlayer)
     if isActive then
+        if not sourceCharacter or sourceCharacter ~= sourcePlayer.Character or not origin or not facility then return end
         local sChar = sourcePlayer.Character
         local sRoot = sChar and sChar:FindFirstChild("HumanoidRootPart") :: BasePart?
         if not sRoot then return end
-        GrappleView.start(sourcePlayer, sRoot, targetPos)
+        if not GrappleView.start(sourcePlayer, sRoot, targetPos, origin, facility) then return end
 
         local sfxTemplate = soundTemplates["Grapple"]
         if sfxTemplate then
@@ -386,7 +419,13 @@ end)
 -- ==========================================
 local function handleGrappleAction(_actionName: string, inputState: Enum.UserInputState, _inputObject: InputObject)
     if inputState == Enum.UserInputState.Begin then
-        if grappleRequested then grappleEffectEvent:FireServer(Vector3.zero, false) else FireGrapple() end
+        if not grappleRequested then
+            FireGrapple()
+        elseif not grappleCancelling then
+            grappleCancelling = true
+            GrappleView.clear(player)
+            grappleEffectEvent:FireServer(Vector3.zero, false)
+        end
         return Enum.ContextActionResult.Sink
     end
     return Enum.ContextActionResult.Pass

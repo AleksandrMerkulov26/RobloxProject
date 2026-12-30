@@ -89,7 +89,9 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
             direction = delta.Unit, autoRotate = hum.AutoRotate, automatic = automatic, owner = owner,
         }
         hum.AutoRotate = false
-        effect:FireAllClients(player, hit.Position, true, char)
+        -- Replicate the verified segment, including the exact raid instance. A late
+        -- confirmation must never draw from a respawn or the next map's character.
+        effect:FireAllClients(player, hit.Position, true, char, root.Position, map)
         noise(root.Position, 40)
     end
 

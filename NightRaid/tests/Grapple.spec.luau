@@ -29,13 +29,17 @@ local player = {Character = char, GetAttribute = function(_, k) return k == "IsD
 local anchor = {Anchored = true, IsDescendantOf = function(self) return not self.gone end}
 local target = Vector3.new(100, 0, 0)
 local rejections = 0
+local facility, broadcast = {}, {}
 local effect = {
     FireClient = function(_, recipient, source, _, active)
         assert(recipient == source and active == false)
         rejections += 1
     end,
     OnServerEvent = {Connect = function(_, fn) start = fn end},
-    FireAllClients = function(_, _, _, active) table.insert(events, active) end,
+    FireAllClients = function(_, sender, point, active, character, origin, map)
+        table.insert(events, active)
+        broadcast = {sender, point, character, origin, map}
+    end,
 }
 local run = {Heartbeat = {Connect = function(_, fn) heartbeat = fn end}}
 local service = luau.load(fs.readFile("src/server/GrappleService.luau"), {
@@ -45,7 +49,7 @@ local service = luau.load(fs.readFile("src/server/GrappleService.luau"), {
         Vector3 = Vector3,
         Enum = {RaycastFilterType = {Exclude = 1}, PositionAlignmentMode = {OneAttachment = 1}},
         RaycastParams = {new = function() return {} end},
-        workspace = {FindFirstChild = function() return {} end, Raycast = function() return hit end},
+        workspace = {FindFirstChild = function() return facility end, Raycast = function() return hit end},
         Instance = {new = function(kind)
             local obj = {Destroy = function() destroyed += 1 end}
             if kind == "AlignPosition" then force = obj end
@@ -88,6 +92,8 @@ now += 1
 start(player, target, true)
 check(events[1] and not automatic and owner == nil and not hum.AutoRotate, "server owns pull")
 check(force.MaxVelocity == 85 and force.Position == target and noise == 1, "server kit and target")
+check(broadcast[1] == player and broadcast[2] == hit.Position and broadcast[3] == char, "replicate verified character and impact")
+check(broadcast[4] == root.Position and broadcast[5] == facility, "replicate original segment and map")
 start(player, target, true)
 check(#events == 1, "one active pull")
 start(player, nil, false)
@@ -141,4 +147,22 @@ begin()
 start(player, nil, false)
 check(not automatic and owner == previous, "restore manual ownership")
 check(destroyed == noise * 2 and #events == noise * 2, "balanced cleanup")
+
+-- A remote confirmation can arrive after a teleport, still inside maxRange.
+-- These cases must reject before any visual instances are created.
+local fake = {WaitForChild = function(self) return self end}
+local view = luau.load(fs.readFile("src/client/GrappleView.luau"), {
+    environment = {
+        game = {GetService = function() return fake end},
+        workspace = {FindFirstChild = function() return facility end},
+        require = function() return {GrappleDistance = 150, Loadouts = {}} end,
+        Vector3 = Vector3,
+        CFrame = require("@lune/roblox").CFrame,
+        Color3 = require("@lune/roblox").Color3,
+    },
+})()
+root.Position = Vector3.new(10,0,45)
+check(not view.start(player,root,target,Vector3.zero,facility), "off-axis delayed launch")
+root.Position = Vector3.new(10,0,0)
+check(not view.start(player,root,target,Vector3.zero,{}), "stale map confirmation")
 print("Grapple:", checks, "checks passed")

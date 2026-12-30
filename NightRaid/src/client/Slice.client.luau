@@ -263,7 +263,7 @@ local function warehouse(folder)
             if freight then
                 o.LocalTransparencyModifier = 1
             end
-        elseif (o.Name=="ShelfPlank" or o.Name=="ShelfPost") then
+        elseif o.Name=="ShelfPlank" or o.Name=="ShelfPost" then
             o.Material=Enum.Material.Metal
             o.Color=if v.X<0 then rgb(113,64,43) else rgb(44,68,93)
         elseif o.Name=="LampPart" and v.X==0 and v.Z==0 then
@@ -326,6 +326,7 @@ local function warehouse(folder)
         beam.Angle=42
         beam.Color=rgb(255,226,171)
         beam.Parent=torch
+        local stateLamp=head:FindFirstChildOfClass("SpotLight")
         local track
         track=RunService.RenderStepped:Connect(function(dt)
             if not guard.Parent or not folder.Parent or not root.Parent or not head.Parent then
@@ -346,15 +347,20 @@ local function warehouse(folder)
             previous=pos
             phase+=math.min(travel,1)*1.6
             swing+=(math.min(travel/math.max(dt,1/240)/7,1)-swing)*math.min(dt*12,1)
-            local stride=math.sin(phase)*swing
+            local stunned=stateLamp and stateLamp.Color==rgb(0,180,255)
+            local stride=if stunned then 0 else math.sin(phase)*swing
+            beam.Enabled=not stunned
+            torch.Color=if stateLamp then stateLamp.Color else amber
+            beam.Color=torch.Color
             local frame=root.CFrame*CFrame.Angles(0,math.pi,0)
-            shell.CFrame=frame*CF(0,.085*stride^2,0)*CFrame.Angles(0,stride*.065,0)*library.Warehouse_Patrol_A[2]
+            shell.CFrame=frame*CF(0,.085*stride^2,0)*CFrame.Angles(if stunned then -.22 else 0,stride*.065,0)*library.Warehouse_Patrol_A[2]
             for i,leg in legs do
                 local side=i*2-3
                 leg.Transparency=shell.Transparency
                 leg.CFrame=frame*CF(side*.48,-.4,0)*CFrame.Angles(side*stride*.54,0,0)*library.Warehouse_Boot_A[2]
             end
-            torch.CFrame=root.CFrame*CF(-1.26,.43,-2.2)
+            local pose=shell.CFrame*library.Warehouse_Patrol_A[2]:Inverse()
+            torch.CFrame=CF(pose:PointToWorldSpace(V(1.26,.43,2.2)))*root.CFrame.Rotation
         end)
     end
     local watch=workspace.ChildAdded:Connect(patrol)
@@ -371,53 +377,91 @@ local function warehouse(folder)
     folder.ChildAdded:Connect(dress)
 end
 
--- A case follows the physical pickup, never the player's location or a camera region.
+-- One tracker per raid. Collectible identity is supplied by the existing prompt.
 local function watchLoot(folder)
-    local items=workspace:FindFirstChild("LootItems")
-    if not items then return end
-    local function loot(o)
-        if not o:IsA("BasePart") or o:FindFirstChild("LootSignal") then return end
-        local name="Shared_LootCase_A"
-        local offset=CF(0,-.7,0)
-        local shell=place(o,name,o.CFrame*offset)
-        if shell then
-            offset*=library[name][2]
-            shell.Color=rgb(230,232,240)
-        else
-            -- A compact two-piece case also works when EditableMesh is disabled.
-            offset=CF(0,-.26,0)
-            shell=panel(o,"FallbackCase",V(1.7,.88,1.35),o.CFrame*offset,rgb(37,44,55))
+    local items=workspace:WaitForChild("LootItems")
+    local active={}
+    local function add(o)
+        if not o:IsA("BasePart") or active[o] then return end
+        local prompt=o:FindFirstChildOfClass("ProximityPrompt") or o:WaitForChild("ProximityPrompt",3)
+        if not prompt or o.Parent~=items or not folder.Parent or active[o] then return end
+        local id=string.match(prompt:GetAttribute("ObjectKey") or "","^Loot_(%w+)$")
+        local key="Shared_"..(id or "LootCase").."_A"
+        local mesh=place(o,if library[key] then key else "Shared_LootCase_A",o.CFrame)
+        if not mesh then
+            mesh=panel(o,"FallbackCase",V(1.48,.9,1.22),o.CFrame,rgb(51,62,81))
         end
-        local lid
-        if not library[name] then
-            lid=panel(o,"CaseLid",V(1.76,.18,1.4),o.CFrame*CF(0,.24,0),rgb(165,120,54))
-        end
-        local signal=CF(0,.12,if lid then .71 else .87)
-        local beacon=panel(o,"LootSignal",V(.33,.145,.05),o.CFrame*signal,dim(o.Color,.65),neon)
+        mesh.Color=if mesh:IsA("MeshPart") then rgb(218,220,224) else mesh.Color
+        local scale=math.min(1,1.92/math.max(mesh.Size.X,mesh.Size.Z))
+        mesh.Size*=scale
+        local beacon=panel(o,"LootSignal",V(.25,.07,.07),o.CFrame,dim(o.Color,.72),neon)
         o.LocalTransparencyModifier=1
-        local connection
-        connection=RunService.RenderStepped:Connect(function()
+        active[o]={mesh,beacon}
+    end
+    local link=items.ChildAdded:Connect(add)
+    for _,o in items:GetChildren() do
+        task.spawn(add,o)
+    end
+    local track
+    track=RunService.RenderStepped:Connect(function()
+        for o,pair in active do
+            local shell,signal=pair[1],pair[2]
             if o.Parent~=items or not folder.Parent then
-                connection:Disconnect()
                 o.LocalTransparencyModifier=0
                 shell:Destroy()
-                beacon:Destroy()
-                if lid then lid:Destroy() end
-                return
+                signal:Destroy()
+                active[o]=nil
+            elseif pair[3]~=o.CFrame then
+                -- Keep the silhouette upright on a tumbling 1.4-stud physics carrier.
+                local p=o.CFrame
+                local bottom=(math.abs(p.RightVector.Y)+math.abs(p.UpVector.Y)+math.abs(p.LookVector.Y))*.7
+                local base=CF(p.Position-V(0,bottom,0))
+                shell.CFrame=base*CF(0,shell.Size.Y/2,0)
+                signal.CFrame=base*CF(0,shell.Size.Y+.06,0)
+                pair[3]=p
             end
-            shell.CFrame=o.CFrame*offset
-            if lid then lid.CFrame=o.CFrame*CF(0,.24,0) end
-            beacon.CFrame=o.CFrame*signal
-        end)
-    end
-    local link=items.ChildAdded:Connect(loot)
-    folder.Destroying:Once(function() link:Disconnect() end)
-    for _,o in items:GetChildren() do loot(o) end
+        end
+        if not folder.Parent then
+            link:Disconnect()
+            track:Disconnect()
+        end
+    end)
 end
 
+local function prop(proxy)
+    local key=proxy:GetAttribute("Mesh")
+    if not key or not proxy:IsA("BasePart") or not proxy:IsDescendantOf(workspace) then return end
+    local shell=place(proxy,key,proxy.CFrame)
+    if not shell then
+        if proxy.Transparency==1 and proxy.CanCollide then
+            proxy.Transparency=.15
+        end
+        return
+    end
+    shell.Size=proxy.Size
+    shell.CFrame=proxy.CFrame
+    if proxy.Name=="VaultDoor" then
+        local function update()
+            shell.Transparency=if proxy.CanCollide then 0 else 1
+            proxy.LocalTransparencyModifier=if proxy.CanCollide then 1 else 0
+        end
+        proxy:GetPropertyChangedSignal("CanCollide"):Connect(update)
+        update()
+    else
+        proxy.LocalTransparencyModifier=1
+    end
+end
+
+local function listen(tag, decorate)
+    Tags:GetInstanceAddedSignal(tag):Connect(decorate)
+    for _,o in Tags:GetTagged(tag) do
+        decorate(o)
+    end
+end
+
+-- One editable mesh at a time. Prioritize the lobby, then warm the shared cache.
 local count=0
-for name,entry in geometry do
-    if name=="Warehouse_Lift_A" then continue end
+local function loadTemplate(name,entry)
     local mesh
     local ok,failure=pcall(function()
         mesh=assert(AssetService:CreateEditableMesh(),"Mesh API unavailable or over budget")
@@ -432,11 +476,24 @@ for name,entry in geometry do
         warn("NightRaid: skipped",name,failure)
     end
 end
+for name,entry in geometry do
+    if name:match("^Workshop_") then
+        loadTemplate(name,entry)
+    end
+end
+if count>0 then
+    listen("WorkshopSlice",workshop)
+end
+script:SetAttribute("WorkshopMs",math.round((os.clock()-started)*1000))
+for name,entry in geometry do
+    if not name:match("^Workshop_") then
+        loadTemplate(name,entry)
+    end
+end
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
-workspace:WaitForChild("LootItems")
-Tags:GetInstanceAddedSignal("WarehouseSlice"):Connect(watchLoot)
-for _,folder in Tags:GetTagged("WarehouseSlice") do watchLoot(folder) end
+listen("NRProp",prop)
+listen("WarehouseSlice",watchLoot)
 if count==0 then return end
 
 -- Scope the client lighting override to the two dressed areas.
@@ -462,11 +519,5 @@ RunService.Heartbeat:Connect(function(dt)
         lighting.GlobalShadows=active or initial
     end
 end)
-local function listen(tag, decorate)
-    Tags:GetInstanceAddedSignal(tag):Connect(decorate)
-    for _,o in Tags:GetTagged(tag) do
-        decorate(o)
-    end
-end
-listen("WorkshopSlice",workshop)
 listen("WarehouseSlice",warehouse)
+script:SetAttribute("ReadyMs",math.round((os.clock()-started)*1000))
