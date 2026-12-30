@@ -1,6 +1,6 @@
 """Blender background build. Coordinates below are in Roblox studs (+Y up, +Z toward viewer)."""
 from pathlib import Path
-import math, struct, base64, random
+import math, struct, base64, random, sys
 import bpy, bmesh
 from mathutils import Vector
 
@@ -18,7 +18,7 @@ palette = {}
 b = bmesh.new()
 def mat(c):
     if c not in palette:
-        m=bpy.data.materials.new(c)
+        m=bpy.data.materials.get(c) or bpy.data.materials.new(c)
         m.diffuse_color=tuple((x/255)**2.2 for x in bytes.fromhex(c))+(1,)
         palette[c]=m
     return list(palette).index(c)
@@ -30,7 +30,9 @@ def shape(points,faces,c,bevel=0):
         f=b.faces.new([verts[j] for j in indices])
         f.material_index=idx
     if bevel:
-        bmesh.ops.bevel(b,geom=verts+list({e for v in verts for e in v.link_edges}),offset=bevel,segments=1,affect='EDGES',material=idx)
+        b.edges.index_update()
+        edges=sorted({e for v in verts for e in v.link_edges},key=lambda edge:edge.index)
+        bmesh.ops.bevel(b,geom=verts+edges,offset=bevel,segments=1,affect='EDGES',material=idx)
 
 def box(x,y,z,w,h,d,c,r=0,angle=0):
     pts=[]
@@ -72,6 +74,7 @@ def line(a,d,w,c):
     dx,dy,dz=V(d)-V(a)
     box(x+dx/2,y+dy/2,z+dz/2,math.hypot(dx,dy),w,w,c,0,math.atan2(dy,dx))
 
+previous=output.read_text(encoding="utf-8") if output.exists() else ""
 files=[]
 def finish(name,material="Metal"):
     global b
@@ -88,8 +91,7 @@ def finish(name,material="Metal"):
     obj.select_set(True)
     zone=base/name.split('_')[0]
     zone.mkdir(exist_ok=True)
-    bpy.ops.export_scene.fbx(filepath=str(zone/(name+'.fbx')),use_selection=True,apply_unit_scale=True,axis_forward='-Z',axis_up='Y',bake_anim=False)
-    obj.select_set(False)
+    path=zone/(name+".fbx")
     data=bytearray(struct.pack('<HHB',len(mesh.vertices),len(mesh.polygons),len(palette)))
     assert len(mesh.polygons)<20000 and len(mesh.vertices)<60000
     for c in palette:data.extend(bytes.fromhex(c))
@@ -118,8 +120,14 @@ def finish(name,material="Metal"):
             corners.append(max(1,min(15,round(16*factor))))
         data.extend(struct.pack('<HHHBBBB',*f.vertices,f.material_index,*corners))
     files.append((name,len(mesh.polygons),material,base64.b64encode(data).decode()))
-    print("SLICE",name,len(mesh.polygons))
+    # FBX embeds a timestamp. Preserve existing identical exports across rebuilds.
+    if not path.exists() or files[-1][-1] not in previous or "--force-export" in sys.argv:
+        bpy.ops.export_scene.fbx(filepath=str(path),use_selection=True,apply_unit_scale=True,axis_forward='-Z',axis_up='Y',bake_anim=False)
+    obj.select_set(False)
+    print("SLICE",name,len(mesh.polygons),tuple(round(v,2) for v in obj.dimensions))
     obj.hide_set(True)
+    # The client shades each swatch 15 ways; keep each mesh palette local.
+    palette.clear()
 
 # Workshop local origin at top centre of the original work surface.
 box(0,-.17,0,12.12,.34,3.1,"AB7447",.07)
@@ -147,7 +155,8 @@ box(0,1.95,-1.36,9.7,3.9,.26,dark,.08)
 box(0,1.94,-1.205,9.38,3.55,.07,"846047")
 for i in range(32):
     for j in range(12):
-        box(-4.49+i*.29,.37+j*.285,-1.16,.061,.061,.022,"482F27")
+        x,y=-4.49+i*.29,.37+j*.285
+        shape([(x+u,y+v,-1.149) for u,v in [(-.03,-.03),(.03,-.03),(.03,.03),(-.03,.03)]],[(0,1,2,3)],"482F27")
 for x in (-4.74,4.74):
     for y in (.16,3.74):bolt(x,y,-1.25)
 box(0,4.47,-1.46,9.6,1.08,.22,navy,.07)
@@ -193,8 +202,8 @@ for j in range(3):
     shape(pts,[list(range(7)),list(range(7,14))]+[(i,(i+1)%7,7+(i+1)%7,7+i) for i in range(7)],silver,.024)
 disc(-2.73,.54,.24,.24,.45,iron)
 bolt(-2.73,.54,.69,.14)
-for i in range(4):ring(.18,.13+i*.128,.16,.667,.076,dark,'y',28)
-for i in range(3):ring(.17,.14+i*.128,.16,.51,.069,iron)
+for i in range(4):ring(.18,.13+i*.128,.16,.667,.076,dark,'y',19,5)
+for i in range(3):ring(.17,.14+i*.128,.16,.51,.069,iron,'y',16,5)
 pipe([(.83,.46,.17),(1.2,.23,.55),(1.64,.31,.52)],.066,dark)
 # Winch
 box(2.42,.14,.18,2.14,.18,1.36,iron,.035)
@@ -204,7 +213,7 @@ for x in [1.73,3.11]:
     box(x,.26,.7,.33,.15,.4,black,.03)
     rod((x,.33,.77),(x,.39,.77),.08,silver,6)
 rod((1.36,.68,.18),(3.45,.68,.18),.22,iron,14)
-for i in range(11):ring(1.91+i*.103,.68,.18,.294,.063,steel if i%2 else iron,'x',18)
+for i in range(11):ring(1.91+i*.103,.68,.18,.294,.063,steel if i%2 else iron,'x',12,4)
 pipe([(1.83,.9,.18),(1.83,1.45,.18),(3,1.45,.18),(3,.9,.18)],.073,black)
 # Cast vise and sliding handle
 box(5.04,.12,.68,1.46,.21,1.53,navy,.04)
@@ -215,6 +224,12 @@ for z in [.26,1.17]:
 disc(5.04,.6,1.3,.14,.42,silver)
 rod((4.94,-.31,1.67),(5.09,.97,1.67),.046,silver)
 for x,y in [(4.94,-.31),(5.09,.97)]:disc(x,y,1.58,.084,.17,iron)
+# Brass cap, safety catch, stamped seam and twinned wire leads on the launcher.
+box(-1.28,.33,.713,.25,.082,.054,gold)
+for q in range(4):box(-1.97+q*.087,.45,.68,.038,.193,.031,dark)
+pipe([(-2.51,.515,.469),(-2.25,.78,.47),(-1.37,.78,.47),(-1.18,.54,.43)],.039,black,6)
+pipe([(-2.38,.47,.498),(-2.21,.69,.58),(-1.46,.69,.58),(-1.27,.49,.51)],.026,red,6)
+for u in (1.72,3.11):bolt(u,.67,.67,.074)
 finish("Workshop_Grapple_A")
 
 # Bell shade, braided pendant, terminal and adjacent locker
@@ -434,10 +449,372 @@ rod((0,2.295,0),(0,2.405,0),.895,black,14)
 box(0,2.3,.74,1.44,.113,.84,black,.047)
 disc(0,2.53,.975,.132,.066,gold,6)
 disc(-.57,.96,.714,.16,.066,gold,6)
+# Shoulder radio, aerial, coiled lead and plate carrier
+box(-1.25,1.14,.42,.49,.59,.32,black,.046)
+rod((-1.37,1.38,.42),(-1.48,1.96,.42),.038,dark,6)
+for i in range(3): box(-1.25,1.05+i*.075,.59,.32,.034,.023,steel)
+box(-1.12,1.32,.594,.074,.054,.03,"7AF19B")
+pipe([(-1.04,1.31,.45),(-.98,1.47,.05),(-.71,1.4,-.54)],.036,black,6)
+box(0,.8,-.589,1.68,.73,.11,iron)
+for i in range(3):box(0,.59+i*.19,-.66,1.44,.085,.068,black)
+for side in [-1,1]:
+    box(.48*side,-.41,.63,.37,.45,.2,navy)
+    box(.48*side,-.31,.75,.32,.05,.035,steel)
+    box(.61*side,1.91,.04,.18,.33,.23,tan,.043)
 finish("Warehouse_Patrol_A")
 box(0,-.94,0,.846,1.87,.88,navy,.13)
 box(0,-1.84,.15,.92,.49,1.2,black,.11)
+box(0,-2.066,.15,.94,.06,1.21,iron)
+for y in (-1.88,-1.76):box(0,y,.76,.53,.042,.04,steel)
 finish("Warehouse_Boot_A","Rubber")
 
+# Warehouse extension. Local +Z faces the aisle. Most props have a floor origin;
+# mounted items use their rear surface as the wall contact when snapped by bounds.
+sea="399E9E"
+ice="91ECF2"
+painted="417080"
+carmine="BF3835"
+amber="FA9835"
+fog="A4B6BF"
+sand="D5AC74"
+coal="161E29"
+sides=(-1,1)
+
+def fan(x,y,z,r):
+    disc(x,y,z,r,.07,black,12)
+    for i in range(6):
+        a=pi*i/3
+        box(x+.49*r*math.cos(a),y+.49*r*math.sin(a),z+.08,.79*r,.28*r,.06,steel,0,a+.3)
+    disc(x,y,z+.09,r*.24,.12,dark,8)
+    for i in (-2,-1,0,1,2):
+        box(x,y+i*r*.31,z+.19,r*1.94,.035,.04,iron)
+
+def monitor(x,y,z,w,h,mode):
+    box(x,y,z,w,h,.25,coal,.075)
+    box(x,y,z+.136,w*.908,h*.824,.035,"12354C")
+    if mode==0:  # block diagram with scan lines
+        for i in range(4):
+            box(x-w*.16,y+h*(.25-i*.132),z+.17,w*(.45 if i!=2 else .31),h*.052,.02,ice if i==0 else sea)
+        box(x+w*.28,y+h*.06,z+.17,w*.19,h*.46,.02,painted)
+    else:
+        for i in range(4):
+            box(x+w*(-.33+i*.22),y+h*(-.16+(i%3)*.06),z+.17,w*.14,h*(.28+(i%3)*.12),.02,sea if i!=mode else gold)
+        box(x,y+h*.26,z+.17,w*.74,h*.06,.02,ice)
+    box(x+w*.34,y-h*.45,z+.14,.105,.04,.025,ice)
+
+def vent(x,y,z,w,gap,rows):
+    for i in range(rows):
+        box(x,y+i*gap,z,w,.38*gap,.065,coal)
+
+def hazard(x,y,z,w,h,n):
+    box(x,y,z,w,h,.055,black)
+    for i in range(n):
+        box(x-w*.5+w*(i+.5)/n,y,z+.036,w/n*.45,h*.95,.034,gold,0,-.43)
+
+def frame(w,h,d,c):
+    for x in sides:
+        for z in sides:
+            box(x*(w-.2)/2,h/2,z*(d-.2)/2,.2,h,.2,c)
+    for y in (.11,h-.11):
+        box(0,y,0,w,.22,d,c)
+
+# Refrigerated delivery truck. Split glazing, under-run bars and dual rear axles.
+box(0,2.1,0,6.6,.89,21,iron,.12)
+box(0,6.24,-3.45,8.52,7.52,15.1,fog,.14)
+for side in sides:
+    x=side*4.25
+    box(x,5.3,-3.5,.1,1.93,14.86,painted)
+    box(x,4.35,-3.5,.12,.17,14.84,ice)
+    for i in range(8):
+        box(x,6.28,-10.65+i*2.045,.23,7.22,.11,steel)
+    for z in (-8.2,-4.95,7.5):
+        rod((side*2.97,1.5,z),(side*4.34,1.5,z),1.5,black,14)
+        rod((side*4.34,1.5,z),(side*4.41,1.5,z),.94,steel,10)
+        rod((side*4.41,1.5,z),(side*4.48,1.5,z),.51,dark,8)
+    box(side*3.86,1.54,1,.48,.85,5.5,dark)
+    box(side*3.88,1.6,1,.52,.19,5.45,ivory)
+    box(side*4.17,6.1,9.3,.62,1.31,.45,dark,.08)
+    box(side*4.01,6.5,8.97,.16,.13,.8,iron)
+    box(side*3.8,4.25,7.26,.24,.14,.94,silver)
+    box(side*3.18,2.89,10.64,1.05,.51,.27,ivory)
+    box(side*2.03,6.3,-10.91,3.98,7,.25,steel)
+    box(side*1.46,6.26,-11.08,.12,6.31,.13,iron)
+    box(side*3.38,2,-10.46,.65,.36,.19,red)
+box(0,3.71,7.52,7.86,2.61,6.1,orange,.21)
+box(0,6.31,7.4,7.69,2.86,5.63,"1D3748",.27)
+for x in (-3.63,0,3.63):
+    box(x,6.31,10.08,.22,2.7,.32,orange)
+    box(x,6.32,4.78,.23,2.69,.36,orange)
+box(0,7.96,7.56,7.91,.73,6.12,orange,.18)
+box(0,8.46,6.32,6.98,1.22,3.48,orange,.34)
+box(0,1.83,10.33,8.04,.81,1.32,dark,.11)
+box(0,3.31,10.59,4.67,1.82,.22,black,.07)
+for j in range(4):box(0,2.75+j*.39,10.73,4.41,.095,.15,steel)
+box(0,3.34,10.84,1.15,.42,.19,gold)
+hazard(0,1.86,11.02,4.17,.44,8)
+finish("Warehouse_Truck_A")
+
+# Pallet jack, twin downhill forks and tiller
+for i in sides:
+    box(i*1.04,.37,-.67,.88,.36,4.65,orange,.11)
+    rod((i*1.04-.37,.21,-2.36),(i*1.04+.37,.21,-2.36),.21,black,8)
+    rod((i*.48,.4,2.29),(i*.91,.4,2.29),.4,black,10)
+    line((i*1.11,.48,1.36),(i*.4,1.26,1.36),.46,gold)
+box(0,.95,1.63,2.3,.61,.89,gold,.12)
+rod((0,.49,2.3),(0,1.41,2.3),.34,iron)
+rod((0,1.36,2.3),(0,3.22,2.79),.13,steel)
+pipe([(-.84,3.87,2.82),(-.58,3.17,2.82),(.58,3.17,2.82),(.84,3.87,2.82),(-.84,3.87,2.82)],.12,black)
+finish("Warehouse_Jack_A")
+
+# Power and cooling plant
+frame(8,5,4,iron)
+box(0,2.5,0,7.47,4.53,3.64,"CF8034",.14)
+fan(-1.6,2.63,1.83,1.56)
+box(1.97,2.6,1.83,2.57,3.54,.12,iron,.055)
+monitor(1.97,3.31,1.91,2.1,1.24,2)
+vent(1.97,1.27,1.96,1.9,.215,4)
+for i,c in enumerate([ice,gold,red]):disc(1.3+i*.63,2.31,1.93,.164,.1,c,8)
+hazard(-1.64,.58,1.85,3.52,.47,7)
+finish("Warehouse_Generator_A")
+
+frame(8,6,3,painted)
+box(0,3,0,7.67,5.67,2.41,fog,.085)
+for x in (-1.9,1.9):
+    fan(x,3.73,1.21,1.61)
+    vent(x,.72,1.26,3.25,.25,5)
+box(0,2.04,1.27,7.62,.11,.08,ice)
+finish("Warehouse_Chiller_A")
+
+for x in (-1.92,1.92):
+    box(x,.34,0,.53,.68,2.28,iron)
+rod((-2.39,1.45,0),(2.39,1.45,0),1.13,carmine,14)
+for i in sides:
+    rod((2.39*i,1.45,0),(2.85*i,1.45,0),1.13,carmine,14,.62)
+    rod((1.79*i,1.45,0),(1.98*i,1.45,0),1.156,steel,14)
+rod((-2.11,3.23,0),(.1,3.23,0),.75,iron)
+for i in range(4):
+    box(-1.81+i*.38,3.23,0,.105,1.59,1.57,steel)
+pipe([(-1.5,1.66,1.05),(-1.5,2.3,1.36),(1.61,2.3,1.36),(1.61,3.33,1.36)],.097,tan)
+disc(1.61,3.38,.73,.507,.55,black)
+disc(1.61,3.38,1.28,.428,.035,ivory)
+box(1.61,3.45,1.32,.08,.56,.05,red,0,-.77)
+finish("Warehouse_Compressor_A")
+
+# Low voltage distribution board, lock-out lever and breaker bank.
+box(0,3,0,4,6,.83,iron,.09)
+box(0,3,.43,3.71,5.67,.09,fog)
+for row in range(3):
+    y=1.04+row*.91
+    box(0,y,.5,2.97,.63,.1,dark)
+    for i in range(5):box(-1.13+i*.564,y+.046,.56,.32,.37,.11,red if i==4 else steel)
+profile(0,4.56,.5,[(-.86,-.72),(.86,-.72),(0,.86)],.053,gold)
+profile(0,4.4,.554,[(0,.63),(-.26,.01),(-.04,.01),(-.16,-.4),(.28,.11),(.091,.11),(.26,.63)],.026,black)
+finish("Warehouse_Panel_A")
+
+# Workshop tool cart, peg rail, coiled supply and pressure tank
+frame(9,2.84,4,iron)
+for i in sides:
+    box(i*2.15,1.42,0,4.14,2.56,3.8,red)
+    for j in range(3):
+        box(i*2.15,.66+j*.75,1.94,3.83,.69,.1,carmine)
+        box(i*2.15,.77+j*.75,2.03,1.95,.11,.08,silver)
+box(0,2.89,0,9,.29,4,wood)
+box(0,4.94,-1.69,8.94,3.86,.34,painted)
+box(0,6.83,-1.53,9,.32,.94,dark)
+box(0,6.65,-1.32,8.31,.114,.45,ivory)
+for j in range(4):
+    x=-3.48+j*.91
+    box(x,4.78,-1.29,.21,1.88-.18*j,.16,gold)
+    box(x,5.67-.09*j,-1.27,.64,.34,.47,steel)
+    box(x,4.27+.09*j,-1.28,.25,.82,.22,black)
+for y in (4.42,5.58):
+    box(2.41,y,-1.16,3.48,.15,.98,iron)
+    for j in range(3):
+        box(1.34+j*1.04,y+.36,-1.16,.93,.6,.87,orange if j==2 else blue)
+        box(1.34+j*1.04,y+.36,-.72,.47,.21,.03,ivory)
+box(-2.87,3.32,.42,1.91,.54,1.02,iron,.072)
+box(-2.87,3.69,.42,1.67,.24,.68,red)
+finish("Warehouse_Repair_A")
+
+# Operator consoles, fabric task chair and angled keyboards
+def desk(w):
+    box(0,2.71,-.51,w,.28,2.97,"936440",.08)
+    for i in sides:
+        x=i*(w/2-.84)
+        box(x,1.29,-.58,1.41,2.58,2.27,navy)
+        for j in range(3):
+            box(x,.49+j*.78,.56,1.35,.73,.11,iron)
+            box(x,.54+j*.78,.63,.61,.082,.062,silver)
+    box(0,2.92,-.04,2.28,.12,.77,coal)
+    for i in range(3):box(0,2.994,-.24+.19*i,2,.016,.096,steel)
+    rod((0,.24,1.12),(0,1.61,1.12),.19,steel)
+    for i in range(5):
+        a=i*pi*2/5
+        rod((0,.27,1.12),(.85*math.cos(a),.105,1.12+.85*math.sin(a)),.11,iron,6)
+    box(0,1.71,1.12,1.91,.37,1.63,dark,.124)
+    box(0,2.49,1.82,.38,1.67,.16,iron)
+    box(0,3.07,1.8,1.85,1.57,.35,blue,.12)
+
+desk(7)
+box(0,3.41,-1.36,.41,1.26,.32,iron)
+box(0,2.92,-1.36,1.56,.14,.98,iron)
+monitor(0,4.13,-1.17,2.96,1.74,0)
+box(2.49,3.84,-1.1,.89,1.96,1.56,dark,.094)
+vent(2.49,3.25,-.28,.64,.14,4)
+disc(2.49,4.26,-.32,.11,.11,ice)
+finish("Warehouse_Desk_A")
+
+desk(9)
+box(0,5.43,-1.76,8.97,5.14,.36,iron)
+for row in range(2):
+    for col in range(3):monitor(2.9*(col-1),4.21+row*2.45,-1.47,2.76,2.28,(row*3+col)%4)
+for i in range(6):box(1.73+i*.4,2.962,-.2,.3,.22,.33,[sea,gold,carmine][i%3])
+finish("Warehouse_Security_A")
+
+# Wall-mounted optical head
+box(0,.39,-1.11,.75,.78,.18,steel)
+box(0,.19,-.37,.32,.38,1.46,iron)
+rod((0,.22,.24),(0,.86,.24),.22,iron)
+box(0,1.19,.25,1.22,1.02,1.63,fog,.14)
+box(0,1.71,.265,1.39,.18,1.87,silver)
+disc(0,1.15,.96,.43,.22,coal)
+disc(0,1.15,1.18,.261,.05,sea)
+disc(.44,.91,1.07,.073,.04,red,8)
+finish("Warehouse_Camera_A")
+
+# Armoured door with flywheel, radial locking bolts and reader
+box(0,6,-.24,18,12,1.02,iron,.22)
+for x in sides:
+    box(x*8.46,6,.29,.88,11.67,.32,steel)
+    for y in (1.84,6,10.16):
+        box(x*7.9,y,.43,1.87,.71,.34,black)
+        rod((x*8.08,y-.61,.52),(x*8.08,y+.61,.52),.26,steel)
+for y in (1,11):hazard(0,y,.31,14.4,.77,15)
+for i in range(8):
+    a=pi*i/4
+    line((0,6,.47),(3.8*math.cos(a),6+3.8*math.sin(a),.47),.39,dark)
+disc(0,6,.27,3.13,.28,steel,24)
+disc(0,6,.55,2.73,.058,navy,24)
+ring(0,6,.69,1.78,.14,orange,'z',16,5)
+for i in range(3):
+    a=pi*2*i/3
+    line((0,6,.7),(1.72*math.cos(a),6+1.72*math.sin(a),.7),.21,orange)
+disc(0,6,.65,.52,.18,steel,10)
+box(5.71,5.46,.44,1.49,2.51,.35,dark,.14)
+box(5.71,6.09,.63,1.12,.71,.05,sea)
+for i in range(3):box(5.71,4.8+i*.27,.64,.91,.14,.073,silver)
+finish("Warehouse_Door_A")
+
+# Bin, fire suppression, steel I-sections, work lights
+box(0,1.92,0,4.64,3.17,3.64,"326960",.15)
+for x in sides:
+    for z in sides:disc(x*1.91,.42,z*1.52,.42,.29,black,8)
+    box(x*1.24,3.75,0,2.45,.49,4,coal,.09)
+    box(x*1.24,2,1.87,.23,2.6,.15,painted)
+box(0,2.2,1.86,1.42,.89,.059,ivory)
+finish("Warehouse_Bin_A")
+rod((0,0,0),(0,2.15,0),.469,carmine,12)
+rod((0,2.15,0),(0,2.5,0),.469,carmine,12,.19)
+rod((0,2.46,0),(0,2.86,0),.15,iron)
+box(.06,2.88,0,.98,.17,.22,black,0,.18)
+disc(0,2.61,.14,.16,.17,ivory,8)
+box(0,1.39,.45,.56,.94,.045,ivory)
+pipe([(-.09,2.71,.035),(-.54,2.49,0),(-.6,.84,0)],.083,black)
+finish("Warehouse_Canister_A")
+box(0,9,0,.33,18,1.69,iron)
+for i in sides:
+    box(0,9,.875*i,1.73,18,.25,steel)
+    for y in (.16,17.84):box(0,y,0,2,.32,2,dark)
+    for j in range(4):box(0,1.05+j*.78,i*1.015,1.46,.37,.056,gold,0,-.34)
+finish("Warehouse_Pylon_A")
+for x in sides:rod((x*1.83,.69,0),(x*1.83,4,0),.058,black,6)
+box(0,.59,0,5,.47,2,iron,.11)
+for z in (-.55,.55):box(0,.18,z,4.65,.36,.53,"FCE7BA",.12)
+finish("Warehouse_Pendant_A")
+
+# Cargo restraint net stretched over canvas-wrapped crates and pallet skids
+for i in range(5):box(0,.37,i-2,6,.19,.91,tan)
+for x in (-2.67,0,2.67):box(x,.145,0,.54,.29,4.89,wood)
+box(0,2.19,0,5.77,3.43,4.79,"887748",.19)
+for z in sides:
+    for j in range(5):
+        x=-2.51+j*1.03
+        line((x,.54,2.44*z),(x+1,3.78,2.44*z),.084,dark)
+        line((x+1,.54,2.44*z),(x,3.78,2.44*z),.084,dark)
+    for i in (0,1):
+        box(z*2.91,2.19,-1.58+3.16*i,.09,3.54,.18,coal)
+    box(z*2.91,2.17,0,.1,3.61,.26,orange)
+    box(0,3.945,z*1.57,5.87,.087,.19,black)
+    box(z*1.86,2.19,0,.22,3.59,4.98,orange)
+box(0,2.22,2.48,1.23,.86,.08,ivory)
+finish("Warehouse_Storage_A","Fabric")
+box(0,3.5,0,5,7,1.84,iron,.093)
+for i in range(3):
+    x=1.6*(i-1)
+    box(x,3.5,.939,1.56,6.74,.116,painted)
+    vent(x,5.75,1,1.01,.209,4)
+    box(x-.49,3.21,1.05,.12,.72,.125,silver)
+    box(x,4.86,1.02,.75,.34,.05,ivory)
+finish("Warehouse_Locker_A")
+
+# Existing economy IDs only. Jewellery is presented on velvet for contrast.
+box(0,.15,0,1.79,.3,1.32,navy,.073)
+box(0,.31,0,1.67,.08,1.23,coal)
+for i in sides:
+    for j in range(3):box(i*(.51+.132*j),.421,0,.117,.144,.42,gold)
+rod((0,.35,0),(0,.55,0),.492,gold,16)
+rod((0,.552,0),(0,.56,0),.412,navy,16)
+for j in range(8):
+    a=j*pi/4
+    box(.343*math.cos(a),.58,.343*math.sin(a),.06,.02,.061,ivory)
+box(.11,.59,0,.23,.031,.044,ivory)
+box(0,.59,.131,.035,.034,.29,ivory)
+finish("Shared_Watch_A")
+box(0,.12,0,1.78,.24,1.27,painted,.074)
+box(-.16,.29,0,.93,.25,.93,black)
+box(-.16,.431,0,.66,.054,.66,ice)
+for i in sides:
+    for j in range(5):box(-.49+j*.165,.284,.53*i,.082,.084,.162,gold)
+box(.562,.348,0,.28,.21,.97,sea)
+finish("Shared_Chip_A")
+box(0,.27,0,1.57,.54,1.06,coal,.14)
+box(-.13,.53,0,1.04,.082,.79,steel)
+for j in range(4):box(.56,.51,-.31+.2*j,.135,.064,.117,ice)
+box(.71,.228,0,.44,.227,.54,silver)
+box(-.24,.583,0,.33,.041,.37,"0BA9C4")
+finish("Shared_EncryptedDrive_A")
+for h,y,r,t,c in [(0,.14,.29,.31,gold),(.14,.48,.31,.52,ivory),(.48,.71,.52,.53,blue),
+                 (.71,.81,.53,.49,gold),(.81,1.13,.49,.21,ivory),(1.13,1.31,.21,.19,blue),
+                 (1.31,1.42,.19,.29,gold)]:
+    rod((0,h,0),(0,y,0),r,c,12,t)
+rod((0,1.422,0),(0,1.426,0),.208,navy,12)
+for side in sides:ring(side*.37,1.026,0,.164,.035,gold,'z',8,4)
+finish("Shared_Vase_A","SmoothPlastic")
+for item,c,edge in [("Platinum",silver,fog),("GoldBar","F2A22B","FFE288")]:
+    for z in (-.335,.335):
+        profile(0,0,z-.316,[(-.86,0),(.86,0),(.71,.41),(-.71,.41)],.63,c,.041)
+    profile(0,.41,-.315,[(-.86,0),(.86,0),(.71,.41),(-.71,.41)],.63,edge,.035)
+    for i in range(4):box(-.19+.13*i,.826,0,.073,.018,.22,c if item=="Platinum" else kraft)
+    finish("Shared_"+item+"_A")
+box(0,.16,0,1.74,.32,1.31,"5C243D",.082)
+box(0,.34,0,1.59,.08,1.17,"36182F")
+for i in range(13):
+    a=pi*.05+pi*.9*i/12
+    rod((.639*math.cos(a),.38,-.401+.69*math.sin(a)),(.639*math.cos(a),.51,-.401+.69*math.sin(a)),.09,ivory,6,.053)
+rod((0,.385,.335),(0,.65,.335),.226,ice,6,.113)
+finish("Shared_DiamondNecklace_A")
+box(0,.675,0,1.65,1.35,1.271,black,.115)
+box(0,.675,.624,1.38,1.11,.087,steel)
+disc(-.19,.67,.67,.389,.137,dark)
+disc(-.19,.67,.81,.192,.066,gold)
+box(.43,.64,.74,.1,.59,.12,ivory)
+finish("Shared_Safe_A")
+box(0,.165,0,1.72,.33,.99,navy,.086)
+for x in (-.55,.47):box(x,.52,0,.19,.45,.87,iron)
+for x,w,r,c in [(-.89,.36,.33,black),(-.53,.81,.244,carmine),(.28,.136,.286,silver),(.42,.38,.356,black),(.8,.07,.224,"FF427E")]:
+    rod((x,.754,0),(x+w,.754,0),r,c,10)
+box(-.09,.764,.247,.51,.08,.048,"FF427E")
+finish("Shared_PrototypeLaser_A")
+
 output.write_text('-- Generated by art/NR-009/build.py. Do not edit by hand.\nreturn {\n'+''.join('    '+name+' = {"'+material+'", "'+data+'"},\n' for name,count,material,data in files)+'}\n')
-(base/"ASSETS.md").write_text("# NR-009 · Original model inventory\n\nNightRaid / Codex, generated from project-owned concepts with build.py and Blender. Original geometry, no third-party content or external attribution. Project use, no separate third-party license. No texture maps or uploaded asset IDs. Vertex palette and procedural surfaces.\n\n| FBX export relative to this directory | Triangles | Material |\n|---|---:|---|\n"+''.join(f"| {name.split('_')[0]}/{name}.fbx | {count} | {mat} |\n" for name,count,mat,data in files)+"\nRun Blender with --background --factory-startup --python art/NR-009/build.py from the repository root to regenerate FBX and the packed client module. FBX files are local build outputs. One coordinate unit equals one stud.\n",encoding="utf8")
+(base/"ASSETS.md").write_text("# NR-009 · Original model inventory\n\nNightRaid / Codex, generated from project-owned concepts with build.py and Blender. Original geometry, no third-party content or external attribution. Project use, no separate third-party license. No texture maps or uploaded asset IDs. Vertex palette and procedural surfaces.\n\n| FBX export relative to this directory | Triangles | Material |\n|---|---:|---|\n"+''.join(f"| {name.split('_')[0]}/{name}.fbx | {count} | {mat} |\n" for name,count,mat,data in files)+"\nRun Blender with --background --factory-startup --python art/NR-009/build.py from the repository root to regenerate FBX and the packed client module. FBX files are local build outputs. Append -- --force-export to refresh every FBX even when packed geometry is unchanged. One coordinate unit equals one stud.\n",encoding="utf8")
