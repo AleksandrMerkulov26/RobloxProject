@@ -239,6 +239,12 @@ local function build(facility: Folder, vaultDoor: Part)
     ladder(-97,-13,36)
     lamp(V(-42,25,-18),35,warm,34,1.6)
     lamp(V(51,25,-18),35,cold,36,1.4)
+    -- Light the top of the crane deck as well as the underside.
+    -- These use the same switched circuit as the other sector lights.
+    for _,x in {-86,-32,22,76} do
+        lamp(V(x,49,-18),60,if x<0 then cold else warm,40,1.8)
+    end
+    lamp(V(-61,20,-64),25,cold,23,1.25)
 
     -- Distinct through-rooms with two open routes, a raised traversable
     -- roof and a clear interior lane. Each receives site-specific equipment.

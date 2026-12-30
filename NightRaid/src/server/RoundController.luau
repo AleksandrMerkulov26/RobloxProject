@@ -198,6 +198,8 @@ local function ClearNightEvent()
     Remotes.CurrentNightEvent.Value = ""
     Lighting.Ambient = BASE_AMBIENT
     Lighting.OutdoorAmbient = BASE_OUTDOOR_AMBIENT
+    Lighting.FogStart = 30
+    Lighting.FogColor = Color3.fromRGB(10, 10, 15)
     Lighting.FogEnd = BASE_FOG_END
     SetFacilityLampsEnabled(true)
 end

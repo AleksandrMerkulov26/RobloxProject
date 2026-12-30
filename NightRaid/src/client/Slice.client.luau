@@ -203,13 +203,10 @@ local function warehouse(folder)
     local grade=Instance.new("ColorCorrectionEffect")
     grade.Name="WarehouseGrade"
     grade.TintColor=rgb(249,250,255)
-    grade.Contrast=.025
+    grade.Contrast=-.025
     grade.Saturation=-.08
     local lighting=game:GetService("Lighting")
     grade.Parent=lighting
-    folder.Destroying:Once(function()
-        grade:Destroy()
-    end)
     local function strip(pos,size,col,power,range)
         local fixture = panel(folder,"BayLight",size,CF(pos),dim(col,.58),neon)
         local light=illuminate(fixture,pos,col,power,range)
@@ -271,6 +268,7 @@ local function warehouse(folder)
             if source then
                 local function update()
                     local emergency=source.Color==rgb(255,30,30)
+                    grade.Brightness=if source.Enabled then .035 else 0
                     for _,entry in lights do
                         local light=entry[1]
                         light.Color=if emergency then source.Color else entry[2]
@@ -285,6 +283,7 @@ local function warehouse(folder)
             end
         end
     end
+    local hazardLink
     local hazards=workspace:FindFirstChild("Hazards")
     if hazards then
         local function tintLaser(o)
@@ -300,10 +299,7 @@ local function warehouse(folder)
                 end
             end
         end
-        local link=hazards.ChildAdded:Connect(tintLaser)
-        folder.Destroying:Once(function()
-            link:Disconnect()
-        end)
+        hazardLink=hazards.ChildAdded:Connect(tintLaser)
         for _,laser in hazards:GetChildren() do
             tintLaser(laser)
         end
@@ -364,8 +360,15 @@ local function warehouse(folder)
         end)
     end
     local watch=workspace.ChildAdded:Connect(patrol)
-    folder.Destroying:Once(function()
+    local removed
+    removed=Tags:GetInstanceRemovedSignal("WarehouseSlice"):Connect(function(old)
+        if old~=folder then return end
+        removed:Disconnect()
         watch:Disconnect()
+        if hazardLink then
+            hazardLink:Disconnect()
+        end
+        grade:Destroy()
     end)
     local current=workspace:FindFirstChild("GuardNPC")
     if current then
