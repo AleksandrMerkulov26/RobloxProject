@@ -4,6 +4,7 @@ local Encoding = game:GetService("EncodingService")
 local RunService = game:GetService("RunService")
 local Tags = game:GetService("CollectionService")
 local started = os.clock()
+local MapConfigs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("MapConfigs"))
 local geometry = require(script.Parent.SliceGeometry)
 local V = Vector3.new
 local CF = CFrame.new
@@ -204,32 +205,37 @@ local function warehouse(folder)
         end
     end
     place(folder,"Warehouse_Treads_A",CF(-10,0,0))
-    for _,x in {-25,5} do
-        for _,z in {-27,-15,-3} do
-            place(folder,if x<0 then "Warehouse_Rack_Orange" else "Warehouse_Rack_Blue",CF(x,0,z))
+    -- Each rack mesh is one 12-stud bay with three decks in an 18-stud frame.
+    for _,shelf in MapConfigs.Get("Warehouse").Shelves do
+        local x = shelf.Pos.X
+        local floor = shelf.Pos.Y - shelf.Size.Y/2
+        local scale = V(shelf.Size.X/8, shelf.Size.Y/18, shelf.Size.Z/36)
+        for bay=-1,1 do
+            local origin = CF(x,floor,shelf.Pos.Z + bay*shelf.Size.Z/3)
+            local rack = place(folder,if x<0 then "Warehouse_Rack_Orange" else "Warehouse_Rack_Blue",origin)
+            if rack then
+                local center = origin:PointToObjectSpace(rack.Position)
+                rack.Size *= scale
+                rack.CFrame = origin * CF(center * scale)
+            end
         end
-        local side = if x<0 then -20.7 else .7
-        strip(V(side,9,2.2),V(.51,1.03,.58),amber,.84,16)
-        strip(V(side,9,-30),V(.51,1.03,.58),amber,1.35,16)
-        for _,z in {2.2,-30} do
-            place(folder,"Shared_Cage_A",CF(side,9,z))
-        end
-        for _,dx in {-8,8} do
-            local pos=V(x+dx,2.5,5)
-            panel(folder,"LaserHead",V(.52,.92,.6),CF(pos),rgb(36,43,58))
-            panel(folder,"Optic",V(.59,.25,.32),CF(pos),rgb(132,27,24),neon)
+        local side = x + (if x<0 then 1 else -1)*(shelf.Size.X/2+.3)
+        for _,z in {shelf.Pos.Z+shelf.Size.Z/2-.8,shelf.Pos.Z-shelf.Size.Z/2+3} do
+            local pos=V(side,shelf.Pos.Y,z)
+            strip(pos,V(.51,1.03,.58),amber,.84,16)
+            place(folder,"Shared_Cage_A",CF(pos))
         end
     end
     local function dress(o)
         if not o:IsA("BasePart") then return end
         local v = o.Position
-        if o.Name=="CardboardBox" and v.Z<3 and (v.X==-25 or v.X==5) then
+        if o.Name=="CardboardBox" and (v.X==-25 or v.X==5) then
             local alt=(math.floor(v.Z/12)+math.floor(v.Y/6)+math.sign(v.X+1))%3==0
             local freight=place(o,if alt then "Warehouse_Freight_B" else "Warehouse_Freight_A",o.CFrame*CF(0,-1,0))
             if freight then
                 o.LocalTransparencyModifier = 1
             end
-        elseif (o.Name=="ShelfPlank" or o.Name=="ShelfPost") and v.Z<4 and v.X>-31 then
+        elseif (o.Name=="ShelfPlank" or o.Name=="ShelfPost") and v.X>-31 then
             o.Material=Enum.Material.Metal
             o.Color=if v.X<0 then rgb(113,64,43) else rgb(44,68,93)
         elseif o.Name=="LampPart" and v.X==0 and v.Z==0 then
@@ -254,9 +260,16 @@ local function warehouse(folder)
     local hazards=workspace:FindFirstChild("Hazards")
     if hazards then
         local function tintLaser(o)
-            if o.Name=="AlarmLaser" and o:IsA("BasePart") and o.Position.Z==5 then
+            if o.Name=="AlarmLaser" and o:IsA("BasePart") and not o:FindFirstChild("LaserPost") then
                 o.Color=rgb(143,13,28)
                 o.LocalTransparencyModifier=.24
+                -- Emitters follow the real hazard and disappear with it.
+                for _,signX in {-1,1} do
+                    local tip=o.CFrame*CF(signX*o.Size.X/2,0,0)
+                    local height=o.Position.Y+.3
+                    panel(o,"LaserPost",V(.38,height,.48),tip*CF(0,.3-height/2,0),rgb(36,43,58))
+                    panel(o,"Optic",V(.49,.22,.24),tip,rgb(159,27,24),neon)
+                end
             end
         end
         local link=hazards.ChildAdded:Connect(tintLaser)
@@ -287,7 +300,7 @@ local function warehouse(folder)
         beam.Parent=torch
         local track
         track=RunService.RenderStepped:Connect(function(dt)
-            if not guard.Parent or not folder.Parent then
+            if not guard.Parent or not folder.Parent or not root.Parent or not head.Parent then
                 track:Disconnect()
                 root.LocalTransparencyModifier=0
                 head.LocalTransparencyModifier=0
@@ -299,12 +312,8 @@ local function warehouse(folder)
                 return
             end
             local pos=root.Position
-            local nearby=pos.X>-32 and pos.X<13 and pos.Z<12 and pos.Z>-55
-            root.LocalTransparencyModifier=if nearby then 1 else 0
-            head.LocalTransparencyModifier=root.LocalTransparencyModifier
-            shell.Transparency=if nearby then 0 else 1
-            torch.Transparency=shell.Transparency
-            beam.Enabled=nearby
+            root.LocalTransparencyModifier=1
+            head.LocalTransparencyModifier=1
             local travel=((pos-previous)*V(1,0,1)).Magnitude
             previous=pos
             phase+=math.min(travel,1)*1.6
@@ -334,30 +343,48 @@ local function warehouse(folder)
     folder.ChildAdded:Connect(dress)
 end
 
-local function loot(o)
-    if not o:IsA("BasePart") then return end
-    local facility=workspace:FindFirstChild("HeistFacility")
-    if not facility or not Tags:HasTag(facility,"WarehouseSlice") then return end
-    local pos=o.Position
-    if pos.X < -31 or pos.X > 10 or pos.Z < -35 or pos.Z > 7 then return end
-    local name="Shared_LootCase_A"
-    if not library[name] then return end
-    local offset=CF(0,-.7,0)*library[name][2]
-    local shell=place(o,name,o.CFrame*CF(0,-.7,0))
-    shell.Color=rgb(230,232,240)
-    o.LocalTransparencyModifier=1
-    local beacon=panel(o,"LootSignal",V(.33,.145,.05),o.CFrame*CF(0,.12,.87),dim(o.Color,.53),neon)
-    local glow=illuminate(beacon,beacon.Position,rgb(255,215,156),1.25,7)
-    glow.Shadows=false
-    local connection
-    connection=RunService.RenderStepped:Connect(function()
-        if not o:IsDescendantOf(workspace) then
-            connection:Disconnect()
-            return
+-- A case follows the physical pickup, never the player's location or a camera region.
+local function watchLoot(folder)
+    local items=workspace:FindFirstChild("LootItems")
+    if not items then return end
+    local function loot(o)
+        if not o:IsA("BasePart") or o:FindFirstChild("LootSignal") then return end
+        local name="Shared_LootCase_A"
+        local offset=CF(0,-.7,0)
+        local shell=place(o,name,o.CFrame*offset)
+        if shell then
+            offset*=library[name][2]
+            shell.Color=rgb(230,232,240)
+        else
+            -- A compact two-piece case also works when EditableMesh is disabled.
+            offset=CF(0,-.26,0)
+            shell=panel(o,"FallbackCase",V(1.7,.88,1.35),o.CFrame*offset,rgb(37,44,55))
         end
-        shell.CFrame=o.CFrame*offset
-        beacon.CFrame=o.CFrame*CF(0,.12,.87)
-    end)
+        local lid
+        if not library[name] then
+            lid=panel(o,"CaseLid",V(1.76,.18,1.4),o.CFrame*CF(0,.24,0),rgb(165,120,54))
+        end
+        local signal=CF(0,.12,if lid then .71 else .87)
+        local beacon=panel(o,"LootSignal",V(.33,.145,.05),o.CFrame*signal,dim(o.Color,.65),neon)
+        o.LocalTransparencyModifier=1
+        local connection
+        connection=RunService.RenderStepped:Connect(function()
+            if o.Parent~=items or not folder.Parent then
+                connection:Disconnect()
+                o.LocalTransparencyModifier=0
+                shell:Destroy()
+                beacon:Destroy()
+                if lid then lid:Destroy() end
+                return
+            end
+            shell.CFrame=o.CFrame*offset
+            if lid then lid.CFrame=o.CFrame*CF(0,.24,0) end
+            beacon.CFrame=o.CFrame*signal
+        end)
+    end
+    local link=items.ChildAdded:Connect(loot)
+    folder.Destroying:Once(function() link:Disconnect() end)
+    for _,o in items:GetChildren() do loot(o) end
 end
 
 local count=0
@@ -379,6 +406,9 @@ for name,entry in geometry do
 end
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
+workspace:WaitForChild("LootItems")
+Tags:GetInstanceAddedSignal("WarehouseSlice"):Connect(watchLoot)
+for _,folder in Tags:GetTagged("WarehouseSlice") do watchLoot(folder) end
 if count==0 then return end
 
 -- Scope the client lighting override to the two dressed areas.
@@ -410,10 +440,3 @@ local function listen(tag, decorate)
 end
 listen("WorkshopSlice",workshop)
 listen("WarehouseSlice",warehouse)
-local items=workspace:WaitForChild("LootItems")
-items.ChildAdded:Connect(loot)
-for _,o in items:GetChildren() do
-    loot(o)
-end
-
-script:SetAttribute("ReadyMs",math.round((os.clock()-started)*1000))

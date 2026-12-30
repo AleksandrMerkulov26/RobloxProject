@@ -243,55 +243,19 @@ local function FireGrapple()
 end
 
 -- Draw the same server-confirmed tether for the local player and teammates.
-local otherPlayerGrapples: { [Player]: { Rope: Part, Beam: Beam, Origin: Attachment } } = {}
+local GrappleView = require(script:WaitForChild("GrappleView"))
+GrappleView.bind()
 
-local function clearOtherPlayerGrapple(targetPlayer: Player)
-    local existing = otherPlayerGrapples[targetPlayer]
-    if existing then
-        existing.Origin:Destroy()
-        if existing.Beam then existing.Beam:Destroy() end
-        if existing.Rope then existing.Rope:Destroy() end
-        otherPlayerGrapples[targetPlayer] = nil
-    end
-end
-
-Players.PlayerRemoving:Connect(clearOtherPlayerGrapple)
-
-grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean)
+grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPos: Vector3, isActive: boolean, sourceCharacter: Model?)
+    if not sourcePlayer or sourcePlayer.Parent ~= Players then return end
+    if isActive and sourceCharacter and sourceCharacter ~= sourcePlayer.Character then return end
     if sourcePlayer == player then grappleRequested = isActive end
-
-    clearOtherPlayerGrapple(sourcePlayer)
-
+    GrappleView.clear(sourcePlayer)
     if isActive then
         local sChar = sourcePlayer.Character
         local sRoot = sChar and sChar:FindFirstChild("HumanoidRootPart") :: BasePart?
         if not sRoot then return end
-
-        local rPart = Instance.new("Part")
-        rPart.Name = "NetworkRopePart"
-        rPart.Size = Vector3.new(0.5, 0.5, 0.5)
-        rPart.Position = targetPos
-        rPart.Anchored = true
-        rPart.CanCollide = false
-        rPart.CanQuery = false
-        rPart.CanTouch = false
-        rPart.Transparency = 1
-        rPart.Parent = workspace
-
-        local a0 = Instance.new("Attachment")
-        a0.Parent = sRoot
-        local a1 = Instance.new("Attachment")
-        a1.Parent = rPart
-
-        local beam = Instance.new("Beam")
-        beam.Attachment0 = a0
-        beam.Attachment1 = a1
-        beam.Width0 = 0.2
-        beam.Width1 = 0.1
-        beam.Color = ColorSequence.new(Color3.fromRGB(0, 255, 180))
-        beam.FaceCamera = true
-        beam.LightEmission = 1
-        beam.Parent = sRoot
+        GrappleView.start(sourcePlayer, sRoot, targetPos)
 
         local sfxTemplate = soundTemplates["Grapple"]
         if sfxTemplate then
@@ -301,8 +265,6 @@ grappleEffectEvent.OnClientEvent:Connect(function(sourcePlayer: Player, targetPo
             sound.Ended:Connect(function() sound:Destroy() end)
             task.delay(3, function() if sound.Parent then sound:Destroy() end end)
         end
-
-        otherPlayerGrapples[sourcePlayer] = { Rope = rPart, Beam = beam, Origin = a0 }
     end
 end)
 

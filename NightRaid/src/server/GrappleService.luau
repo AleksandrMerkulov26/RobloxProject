@@ -89,7 +89,7 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
             direction = delta.Unit, autoRotate = hum.AutoRotate, automatic = automatic, owner = owner,
         }
         hum.AutoRotate = false
-        effect:FireAllClients(player, hit.Position, true)
+        effect:FireAllClients(player, hit.Position, true, char)
         noise(root.Position, 40)
     end
 

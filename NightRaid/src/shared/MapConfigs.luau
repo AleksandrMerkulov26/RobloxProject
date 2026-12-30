@@ -126,10 +126,10 @@ mapRegistry["Warehouse"] = {
         { Pos = Vector3.new(-55, 6, 45), Size = Vector3.new(28, 12, 14), Color = Color3.fromRGB(45, 125, 65) },
     },
     Shelves = {
-        -- 3 высоких ряда складских стеллажей с ящиками
+        -- Три высоты при прежнем числе полок и точек добычи
         { Pos = Vector3.new(-25, 9, -15), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
-        { Pos = Vector3.new(5, 9, -15), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(40, 100, 170) },
-        { Pos = Vector3.new(-25, 9, 25), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
+        { Pos = Vector3.new(5, 7.5, -15), Size = Vector3.new(8, 15, 36), Levels = 3, Color = Color3.fromRGB(40, 100, 170) },
+        { Pos = Vector3.new(-25, 6, 25), Size = Vector3.new(8, 12, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
     },
     Props = {
         -- Паллеты и бочки в зоне погрузки и у стен
@@ -156,9 +156,10 @@ mapRegistry["Warehouse"] = {
         Vector3.new(-60, 22, -65), Vector3.new(0, 22, 0),
     },
     Lasers = {
-        { Pos = Vector3.new(50, 2.5, -20), Size = Vector3.new(18, 0.4, 0.4) },
-        { Pos = Vector3.new(-25, 2.5, 5), Size = Vector3.new(16, 0.4, 0.4) },
-        { Pos = Vector3.new(5, 2.5, 5), Size = Vector3.new(16, 0.4, 0.4) },
+        -- Vault approach, north exit of B-04 and west gap between crate and rack.
+        { Pos = Vector3.new(60, 2.5, -16), Size = Vector3.new(18, 0.4, 0.4) },
+        { Pos = Vector3.new(-10, 2.5, -31), Size = Vector3.new(22, 0.4, 0.4) },
+        { Pos = Vector3.new(-32.25, 2.5, -15), Size = Vector3.new(6.5, 0.4, 0.4) },
     },
     Cameras = {
         { Pos = Vector3.new(-45, 18, -50), Dir = Vector3.new(0.5, -0.4, 0.7) },
