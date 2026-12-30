@@ -173,8 +173,26 @@ local function workshop(bench)
     local fill=Instance.new("PointLight")
     fill.Color=rgb(153,196,255)
     fill.Range=9
-    fill.Brightness=.72
+    fill.Brightness=.56
     fill.Parent=rim
+    -- Concealed amber lamp under the drawers and a painted service wall.
+    local rail=panel(bench,"ToeLight",V(8,.06,.12),origin*CF(0,-2.36,1.26),rgb(148,85,33),neon)
+    local wash=Instance.new("SurfaceLight")
+    wash.Face=Enum.NormalId.Bottom
+    wash.Color=rgb(255,168,74)
+    wash.Range=6
+    wash.Angle=135
+    wash.Brightness=1.6
+    wash.Parent=rail
+    for _,x in {-6.55,6.55} do
+        panel(bench,"Upright",V(.19,8,.35),origin*CF(x,1.45,-1.92),rgb(48,58,66))
+        panel(bench,"Trim",V(.21,.65,.38),origin*CF(x,3,-1.92),rgb(196,133,44))
+    end
+    panel(bench,"Lintel",V(13.3,.28,.46),origin*CF(0,5.55,-1.94),rgb(42,52,68))
+    for _,x in {-6.14,6.14} do
+        local marker=panel(bench,"ServiceLight",V(.11,1.28,.14),origin*CF(x,3.54,-1.56),rgb(197,124,56),neon)
+        illuminate(marker,marker.Position,rgb(255,166,81),.55,6)
+    end
     panel(bench,"Terminal",V(1.28,.866,.02),origin*CF(-5.11,.86,.237),rgb(13,86,99),neon)
     sign(bench,origin*CF(-5.11,.86,.255),1.14,.72,"🔧",cyan)
     panel(bench,"Key",V(.21,.045,.21),origin*CF(-4.54,.36,.52),cyan,neon)
@@ -182,6 +200,16 @@ end
 
 local function warehouse(folder)
     local lights = {}
+    local grade=Instance.new("ColorCorrectionEffect")
+    grade.Name="WarehouseGrade"
+    grade.TintColor=rgb(249,250,255)
+    grade.Contrast=.025
+    grade.Saturation=-.08
+    local lighting=game:GetService("Lighting")
+    grade.Parent=lighting
+    folder.Destroying:Once(function()
+        grade:Destroy()
+    end)
     local function strip(pos,size,col,power,range)
         local fixture = panel(folder,"BayLight",size,CF(pos),dim(col,.58),neon)
         local light=illuminate(fixture,pos,col,power,range)
@@ -195,7 +223,7 @@ local function warehouse(folder)
     for j=-2,2 do
         panel(folder,"BayStripe",V(.34,.81,.065),CF(j*.63,6.83,-37.84)*CFrame.Angles(0,0,-.55),rgb(252,176,50))
     end
-    strip(V(-10,14,-49),V(3,.19,.4),amber,1.6,28)
+    strip(V(-10,13,-65),V(3,.19,.4),amber,1.6,28)
     strip(V(-16,12.4,-76),V(5,.28,.44),amber,3,23)
     strip(V(0,11,-75),V(2,.24,.4),amber,1.2,17)
     for _,z in {-54,-32,-12,3} do
@@ -229,13 +257,13 @@ local function warehouse(folder)
     local function dress(o)
         if not o:IsA("BasePart") then return end
         local v = o.Position
-        if o.Name=="CardboardBox" and (v.X==-25 or v.X==5) then
+        if o.Name=="CardboardBox" then
             local alt=(math.floor(v.Z/12)+math.floor(v.Y/6)+math.sign(v.X+1))%3==0
             local freight=place(o,if alt then "Warehouse_Freight_B" else "Warehouse_Freight_A",o.CFrame*CF(0,-1,0))
             if freight then
                 o.LocalTransparencyModifier = 1
             end
-        elseif (o.Name=="ShelfPlank" or o.Name=="ShelfPost") and v.X>-31 then
+        elseif (o.Name=="ShelfPlank" or o.Name=="ShelfPost") then
             o.Material=Enum.Material.Metal
             o.Color=if v.X<0 then rgb(113,64,43) else rgb(44,68,93)
         elseif o.Name=="LampPart" and v.X==0 and v.Z==0 then
@@ -421,7 +449,7 @@ RunService.Heartbeat:Connect(function(dt)
     elapsed=0
     local p=workspace.CurrentCamera.CFrame.Position
     local facility=workspace:FindFirstChild("HeistFacility")
-    local active=facility and facility:HasTag("WarehouseSlice") and math.abs(p.X+10)<35 and math.abs(p.Z+23)<50
+    local active=facility and facility:HasTag("WarehouseSlice")
     if not active then
         for _,bench in Tags:GetTagged("WorkshopSlice") do
             if (bench.Position-p).Magnitude<28 then
@@ -430,7 +458,9 @@ RunService.Heartbeat:Connect(function(dt)
             end
         end
     end
-    lighting.GlobalShadows=active or initial
+    if lighting.GlobalShadows~=(active or initial) then
+        lighting.GlobalShadows=active or initial
+    end
 end)
 local function listen(tag, decorate)
     Tags:GetInstanceAddedSignal(tag):Connect(decorate)
