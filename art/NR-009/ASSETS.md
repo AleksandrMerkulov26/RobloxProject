@@ -10,15 +10,17 @@ NightRaid / Codex, generated from project-owned concepts with build.py and Blend
 | Workshop/Workshop_Lamp_A.fbx | 1292 | Metal |
 | Workshop/Workshop_Locker_A.fbx | 464 | Metal |
 | Shared/Shared_LootCase_A.fbx | 1252 | Metal |
-| Warehouse/Warehouse_Rack_Orange.fbx | 1112 | Metal |
-| Warehouse/Warehouse_Rack_Blue.fbx | 1112 | Metal |
+| Warehouse/Warehouse_Rack_Orange.fbx | 1088 | Metal |
+| Warehouse/Warehouse_Rack_Blue.fbx | 1088 | Metal |
 | Warehouse/Warehouse_Freight_A.fbx | 1392 | Wood |
+| Warehouse/Warehouse_Freight_B.fbx | 916 | Metal |
 | Warehouse/Warehouse_Bay_A.fbx | 2172 | Metal |
 | Warehouse/Warehouse_Truss_A.fbx | 340 | Metal |
-| Warehouse/Warehouse_Treads_A.fbx | 5544 | Concrete |
+| Warehouse/Warehouse_Treads_A.fbx | 924 | Concrete |
 | Warehouse/Warehouse_Lift_A.fbx | 2136 | Metal |
 | Workshop/Workshop_Conduit_A.fbx | 2448 | Metal |
 | Shared/Shared_Cage_A.fbx | 584 | Metal |
-| Warehouse/Warehouse_Patrol_A.fbx | 1372 | Metal |
+| Warehouse/Warehouse_Patrol_A.fbx | 1196 | Metal |
+| Warehouse/Warehouse_Boot_A.fbx | 88 | Rubber |
 
 Run Blender with --background --factory-startup --python art/NR-009/build.py from the repository root to regenerate FBX and the packed client module. FBX files are local build outputs. One coordinate unit equals one stud.
