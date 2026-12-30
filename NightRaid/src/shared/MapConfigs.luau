@@ -198,14 +198,14 @@ mapRegistry["Warehouse"] = {
     },
     KeycardSpawns = {
         Vector3.new(-60, 14.5, -68), -- На столе в офисе охраны
-        Vector3.new(-25, 18.5, 25),  -- На верхнем ярусе стеллажа
+        Vector3.new(-23.6, 14.32, 35.3), -- На крайнем ящике низкого ряда (12 + 2.2 + зазор)
     },
     AdditionalLootSpawns = {
         Vector3.new(-25, 6.5, -15),
         Vector3.new(-25, 12.5, -15),
-        Vector3.new(5, 6.5, -15),
-        Vector3.new(5, 12.5, -15),
-        Vector3.new(-25, 6.5, 25),
+        Vector3.new(5, 7.95, -25.3),
+        Vector3.new(5, 12.95, -4.7),
+        Vector3.new(-25, 6.95, 14.7),
         Vector3.new(35, 2.5, 15),
         Vector3.new(55, 12.5, 40),
     }
