@@ -159,7 +159,7 @@ function MapBuilder.BuildMap(
     local floorTileSize = 40
     local halfX = math.floor(mapConfig.FloorSize.X / 2)
     local halfZ = math.floor(mapConfig.FloorSize.Z / 2)
-    -- Keep partial tiles at the positive edges of Archive and Docks.
+    -- Clip the last row and column to the floor bounds on every map.
     for x = -halfX, halfX - 1, floorTileSize do
         local width = math.min(floorTileSize, halfX - x)
         for z = -halfZ, halfZ - 1, floorTileSize do
@@ -181,7 +181,7 @@ function MapBuilder.BuildMap(
 
     -- 4. Опорные колонны
     for _, pPos in ipairs(mapConfig.Pillars) do
-        createPart("Pillar", Vector3.new(4, 32, 4), pPos, Color3.fromRGB(60, 65, 75), Enum.Material.Metal)
+        createPart("Pillar", Vector3.new(4, mapConfig.PillarHeight or 32, 4), pPos, Color3.fromRGB(60, 65, 75), Enum.Material.Metal)
     end
 
     -- 5. Подвесные балки

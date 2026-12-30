@@ -56,6 +56,7 @@ export type MapConfig = {
     Name: string,
     FloorSize: Vector3,
     RoofY: number?,
+    PillarHeight: number?,
     Walls: { PartConfig },
     Pillars: { Vector3 },
     Beams: { PartConfig },
@@ -92,14 +93,18 @@ mapRegistry["Warehouse"] = {
     Id = "Warehouse",
     NameKey = "Map_Warehouse_Name",
     Name = Locale.Get("Map_Warehouse_Name"),
-    FloorSize = Vector3.new(160, 10, 160),
-    RoofY = 33,
+    FloorSize = Vector3.new(300, 10, 300),
+    RoofY = 61, -- The two-stud roof starts at Y = 60.
+    PillarHeight = 60,
     Walls = {
-        -- Внешний периметр
-        { Name = "WallNorth", Size = Vector3.new(160, 32, 4), Position = Vector3.new(0, 16, -80), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallSouth", Size = Vector3.new(160, 32, 4), Position = Vector3.new(0, 16, 80), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallWest", Size = Vector3.new(4, 32, 160), Position = Vector3.new(-80, 16, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallEast", Size = Vector3.new(4, 32, 160), Position = Vector3.new(80, 16, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        -- Inner faces at ±150. The four-stud walls sit outside the floor.
+        { Name = "WallNorth", Size = Vector3.new(308, 60, 4), Position = Vector3.new(0, 30, -152), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallSouth", Size = Vector3.new(308, 60, 4), Position = Vector3.new(0, 30, 152), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallWest", Size = Vector3.new(4, 60, 300), Position = Vector3.new(-152, 30, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallEast", Size = Vector3.new(4, 60, 300), Position = Vector3.new(152, 30, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+
+        -- Back the B-04 shutter at its original Z instead of moving it into the new entry lane.
+        { Name = "BayPartition", Size = Vector3.new(54, 30, 2), Position = Vector3.new(-14, 15, -79), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
 
         -- Офис диспетчера / охраны на возвышении (Security Office)
         { Name = "OfficeFloor", Size = Vector3.new(28, 1, 22), Position = Vector3.new(-60, 12, -65), Color = Color3.fromRGB(55, 60, 70), Material = Enum.Material.Metal },
@@ -111,14 +116,21 @@ mapRegistry["Warehouse"] = {
         { Name = "LoadingBayWall", Size = Vector3.new(3, 14, 50), Position = Vector3.new(40, 7, 30), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Metal },
     },
     Pillars = {
-        Vector3.new(-40, 15, -40), Vector3.new(40, 15, -40),
-        Vector3.new(-40, 15, 40), Vector3.new(40, 15, 40),
-        Vector3.new(0, 15, -40), Vector3.new(0, 15, 40),
+        Vector3.new(-40, 30, -40), Vector3.new(40, 30, -40),
+        Vector3.new(-40, 30, 40), Vector3.new(40, 30, 40),
+        Vector3.new(0, 30, -40), Vector3.new(0, 30, 40),
+        Vector3.new(-104, 30, -104), Vector3.new(104, 30, -104),
+        Vector3.new(-104, 30, 104), Vector3.new(104, 30, 104),
     },
     Beams = {
-        { Name = "BeamNorth", Size = Vector3.new(150, 2, 4), Position = Vector3.new(0, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
-        { Name = "BeamSouth", Size = Vector3.new(150, 2, 4), Position = Vector3.new(0, 26, 40), Color = Color3.fromRGB(80, 85, 95) },
-        { Name = "BeamCenter", Size = Vector3.new(4, 2, 150), Position = Vector3.new(0, 26, 0), Color = Color3.fromRGB(70, 75, 85) },
+        -- Upper maintenance frame provides grapple targets above the B-04 trusses.
+        { Name = "UpperNorth", Size = Vector3.new(300, 2, 5), Position = Vector3.new(0, 43, -104) },
+        { Name = "UpperSouth", Size = Vector3.new(300, 2, 5), Position = Vector3.new(0, 43, 104) },
+        { Name = "UpperWest", Size = Vector3.new(5, 2, 300), Position = Vector3.new(-104, 45, 0) },
+        { Name = "UpperEast", Size = Vector3.new(5, 2, 300), Position = Vector3.new(104, 45, 0) },
+        { Name = "BeamNorth", Size = Vector3.new(300, 2, 4), Position = Vector3.new(0, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamSouth", Size = Vector3.new(300, 2, 4), Position = Vector3.new(0, 26, 40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamCenter", Size = Vector3.new(4, 2, 300), Position = Vector3.new(0, 26, 0), Color = Color3.fromRGB(70, 75, 85) },
     },
     Containers = {
         { Pos = Vector3.new(55, 6, 40), Size = Vector3.new(14, 12, 28), Color = Color3.fromRGB(150, 45, 45) },
@@ -148,11 +160,11 @@ mapRegistry["Warehouse"] = {
     },
     Pipes = {
         { From = Vector3.new(-78, 22, -70), To = Vector3.new(-78, 22, 70), Radius = 1.2, Color = Color3.fromRGB(185, 140, 35) },
-        { From = Vector3.new(-78, 24, 0), To = Vector3.new(78, 24, 0), Radius = 1.0, Color = Color3.fromRGB(90, 95, 105) },
+        { From = Vector3.new(-150, 24, 0), To = Vector3.new(150, 24, 0), Radius = 1.0, Color = Color3.fromRGB(90, 95, 105) },
     },
     Lamps = {
-        Vector3.new(0, 22, -78), Vector3.new(0, 22, 78),
-        Vector3.new(-78, 22, 0), Vector3.new(78, 22, 0),
+        Vector3.new(0, 22, -78), Vector3.new(0, 22, 149.5),
+        Vector3.new(-148, 22, 0), Vector3.new(148, 22, 0),
         Vector3.new(-60, 22, -65), Vector3.new(0, 22, 0),
     },
     Lasers = {
@@ -169,6 +181,7 @@ mapRegistry["Warehouse"] = {
         DoorPos = Vector3.new(60, 6, -20),
         DoorSize = Vector3.new(18, 12, 1.5),
         Walls = {
+            { Name = "VaultWallE", Size = Vector3.new(2, 14, 20), Position = Vector3.new(70, 7, -30) },
             { Name = "VaultWallW", Size = Vector3.new(2, 14, 20), Position = Vector3.new(50, 7, -30) },
             { Name = "VaultWallN", Size = Vector3.new(20, 14, 2), Position = Vector3.new(60, 7, -40) },
             { Name = "VaultRoof", Size = Vector3.new(20, 2, 20), Position = Vector3.new(60, 14, -30) },
@@ -210,6 +223,26 @@ mapRegistry["Warehouse"] = {
         Vector3.new(55, 12.5, 40),
     }
 }
+
+-- Leave the central spawn corridor clear. Props add cover without adding loot rolls.
+do
+    local warehouse = mapRegistry["Warehouse"]
+    for _,side in ipairs({-1, 1}) do
+        for _,z in ipairs({-105, -40, 40, 105}) do
+            table.insert(warehouse.Lamps, Vector3.new(side * 148, 18, z))
+            table.insert(warehouse.Props, { Type = "Crate", Pos = Vector3.new(side * 120, 2.5, z) })
+            table.insert(warehouse.Props, { Type = "PalletStack", Pos = Vector3.new(side * 113, .4, z) })
+        end
+        for _,x in ipairs({-96, -40, 0, 40, 96}) do
+            if x ~= 0 or side < 0 then
+                table.insert(warehouse.Lamps, Vector3.new(x, 18, side * 149.5))
+            end
+        end
+        for _,x in ipairs({-64, -32, 32, 64}) do
+            table.insert(warehouse.Props, { Type = "Crate", Pos = Vector3.new(x, 2.5, side * 110) })
+        end
+    end
+end
 
 -- =========================================================================
 -- 2. КАРТА: ARCHIVE VAULT ("Депозитарий Centurion")
