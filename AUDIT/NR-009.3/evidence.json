@@ -1,0 +1,660 @@
+{
+  "baseline": "3637236",
+  "build": "NR93default.rbxlx",
+  "headBeforeReport": "f20629c",
+  "columns": [
+    "build",
+    "frames",
+    "medianMs",
+    "p95Ms",
+    "p99Ms",
+    "memoryMb",
+    "workspaceDescendants",
+    "lights",
+    "meshParts"
+  ],
+  "runs": [
+    [
+      "3637236",
+      8638,
+      7.0095998,
+      8.09159968,
+      8.6054001,
+      2996.3203125,
+      902,
+      56,
+      71
+    ],
+    [
+      "3637236",
+      8629,
+      7.0047998,
+      8.09790008,
+      8.6503997,
+      2983.8828125,
+      902,
+      56,
+      71
+    ],
+    [
+      "3637236",
+      8624,
+      6.9809001,
+      8.1067001,
+      8.7636001,
+      2997.06640625,
+      902,
+      56,
+      71
+    ],
+    [
+      "NR93default",
+      8640,
+      6.97570014744997,
+      8.209699764847755,
+      8.639199659228325,
+      3031.5859375,
+      1320,
+      71,
+      147
+    ],
+    [
+      "NR93default",
+      8636,
+      6.984699983149767,
+      8.179799653589725,
+      8.663300424814224,
+      3010.6875,
+      1320,
+      71,
+      147
+    ],
+    [
+      "NR93default",
+      8632,
+      6.983499974012375,
+      8.381799794733524,
+      8.674399927258492,
+      3019.40234375,
+      1320,
+      71,
+      147
+    ]
+  ],
+  "analytics": [
+    "[Analytics] RAID_START: Players=2 | NightEvent=Calm",
+    "[Analytics] PLAYER_ESCAPED: Player2 | Time=97s | Loot=$0 | Items=0 | Loadout=Default | Event=Calm",
+    "[Analytics] RAID_END: Duration=119s | Escaped=1 | Eliminated=1 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=Blackout",
+    "[Analytics] RAID_END: Duration=38s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=ThickFog",
+    "[Analytics] RAID_END: Duration=16s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=PowerSurge",
+    "[Analytics] RAID_END: Duration=12s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=RedAlert",
+    "[Analytics] PLAYER_ESCAPED: Player2 | Time=95s | Loot=$0 | Items=0 | Loadout=Default | Event=RedAlert",
+    "[Analytics] PLAYER_ESCAPED: Player1 | Time=95s | Loot=$2587 | Items=1 | Loadout=Default | Event=RedAlert",
+    "[Analytics] RAID_END: Duration=95s | Escaped=2 | Eliminated=0 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=Jackpot",
+    "[Analytics] RAID_END: Duration=33s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=None",
+    "[Analytics] RAID_END: Duration=2s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=None",
+    "[Analytics] RAID_END: Duration=2s | Escaped=0 | Eliminated=2 | RemainingPlayers=2",
+    "[Analytics] RAID_START: Players=2 | NightEvent=Calm",
+    "[Analytics] PLAYER_ESCAPED: Player2 | Time=95s | Loot=$0 | Items=0 | Loadout=Default | Event=Calm",
+    "[Analytics] RAID_END: Duration=95s | Escaped=1 | Eliminated=0 | RemainingPlayers=1"
+  ],
+  "cameras": {
+    "A": [
+      [
+        0,
+        6,
+        -139
+      ],
+      [
+        0,
+        6,
+        -105
+      ],
+      66
+    ],
+    "B": [
+      [
+        -10,
+        5.5,
+        17
+      ],
+      [
+        -10,
+        7.6,
+        -45
+      ],
+      54
+    ],
+    "C": [
+      [
+        -99,
+        6,
+        19
+      ],
+      [
+        -104,
+        4,
+        -10
+      ],
+      70
+    ],
+    "D": [
+      [
+        98,
+        6,
+        29
+      ],
+      [
+        102,
+        4,
+        58
+      ],
+      69
+    ],
+    "E": [
+      [
+        -54,
+        18,
+        -57
+      ],
+      [
+        -62,
+        16,
+        -72
+      ],
+      65
+    ],
+    "F": [
+      [
+        91,
+        6,
+        -75
+      ],
+      [
+        84,
+        5,
+        -96
+      ],
+      67
+    ],
+    "G": [
+      [
+        61,
+        6,
+        3
+      ],
+      [
+        60,
+        5,
+        -21
+      ],
+      58
+    ],
+    "H": [
+      [
+        -59,
+        7,
+        111
+      ],
+      [
+        -92,
+        4,
+        102
+      ],
+      66
+    ],
+    "Workshop": [
+      [
+        314,
+        128.6,
+        4.7
+      ],
+      [
+        317,
+        126.2,
+        -6.8
+      ],
+      50
+    ],
+    "Overview": [
+      [
+        -112,
+        54,
+        -130
+      ],
+      [
+        5,
+        11,
+        0
+      ],
+      80
+    ],
+    "Top": [
+      [
+        27,
+        40,
+        -20
+      ],
+      [
+        -60,
+        28,
+        -15
+      ],
+      70
+    ],
+    "Dock": [
+      [
+        -5,
+        6,
+        -126
+      ],
+      [
+        -18,
+        4,
+        -109
+      ],
+      58
+    ],
+    "Office": [
+      [
+        -33,
+        18,
+        -31
+      ],
+      [
+        -63,
+        15,
+        -66
+      ],
+      54
+    ],
+    "Bridge": [
+      [
+        -41,
+        18,
+        -58
+      ],
+      [
+        45,
+        14,
+        -65
+      ],
+      70
+    ],
+    "Vault": [
+      [
+        60,
+        5,
+        -23
+      ],
+      [
+        60,
+        3,
+        -38
+      ],
+      72
+    ],
+    "Repair": [
+      [
+        91,
+        5,
+        45
+      ],
+      [
+        100,
+        4,
+        58
+      ],
+      67
+    ],
+    "Fork": [
+      [
+        6,
+        5,
+        -119
+      ],
+      [
+        14,
+        4,
+        -107
+      ],
+      53
+    ],
+    "Bench": [
+      [
+        314,
+        127.5,
+        1.3
+      ],
+      [
+        316.6,
+        125.6,
+        -6.2
+      ],
+      36
+    ],
+    "Office2": [
+      [
+        -59,
+        13,
+        -30
+      ],
+      [
+        -60,
+        14,
+        -65
+      ],
+      63
+    ],
+    "Cold": [
+      [
+        -111,
+        5,
+        4
+      ],
+      [
+        -101,
+        3,
+        -11
+      ],
+      65
+    ],
+    "Aerial": [
+      [
+        -30,
+        33,
+        19
+      ],
+      [
+        -8,
+        4,
+        -21
+      ],
+      76
+    ],
+    "Crane": [
+      [
+        7,
+        29,
+        14
+      ],
+      [
+        -15,
+        28,
+        -19
+      ],
+      62
+    ],
+    "Gems": [
+      [
+        58,
+        5,
+        -24
+      ],
+      [
+        60,
+        1,
+        -32
+      ],
+      62
+    ],
+    "Gold": [
+      [
+        64,
+        2,
+        -27
+      ],
+      [
+        62,
+        1,
+        -31
+      ],
+      51
+    ],
+    "Hand": [
+      [
+        -3.6,
+        2.1,
+        -123
+      ],
+      [
+        -1.42,
+        1.58,
+        -125.7
+      ],
+      39
+    ],
+    "Action": [
+      [
+        11,
+        10,
+        -105
+      ],
+      [
+        0,
+        9,
+        -97
+      ],
+      86
+    ],
+    "Patrol": [
+      [
+        -9,
+        4,
+        0
+      ],
+      [
+        -11,
+        3.8,
+        -13
+      ],
+      55
+    ],
+    "Aim": [
+      [
+        0,
+        4,
+        -131
+      ],
+      [
+        0,
+        12,
+        -79
+      ],
+      55
+    ],
+    "Grip": [
+      [
+        4.3,
+        1.9,
+        -125
+      ],
+      [
+        1.35,
+        1.75,
+        -127
+      ],
+      43
+    ],
+    "Key": [
+      [
+        -56,
+        18,
+        -61
+      ],
+      [
+        -60,
+        15.8,
+        -67
+      ],
+      48
+    ],
+    "R6": [
+      [
+        5,
+        3,
+        -131
+      ],
+      [
+        1.3,
+        2.7,
+        -129.4
+      ],
+      47
+    ],
+    "Cable6": [
+      [
+        8,
+        7,
+        -111
+      ],
+      [
+        0,
+        8,
+        -111
+      ],
+      91
+    ],
+    "R6Aim": [
+      [
+        0,
+        5,
+        -131
+      ],
+      [
+        0,
+        12,
+        -79
+      ],
+      55
+    ],
+    "Follow": [
+      [
+        13,
+        6,
+        -133
+      ],
+      [
+        0,
+        6,
+        -119
+      ],
+      68
+    ],
+    "Hook": [
+      [
+        6,
+        13,
+        -86
+      ],
+      [
+        0,
+        11.8,
+        -80
+      ],
+      45
+    ]
+  },
+  "screenshots": [
+    "Spawn",
+    "GameHUD",
+    "FirstItem",
+    "LampHUD",
+    "OldA",
+    "FinalA",
+    "FinalFork",
+    "FogA",
+    "OldB",
+    "FinalB",
+    "FinalCold",
+    "FinalD",
+    "FinalOffice2",
+    "FinalE",
+    "FinalF",
+    "FinalH",
+    "OldG",
+    "FinalG",
+    "FinalBridge",
+    "Upper",
+    "OldOverview",
+    "FinalOverview",
+    "FinalAerial",
+    "FinalTop",
+    "OldWorkshop",
+    "FinalWorkshop",
+    "FinalBench",
+    "Key",
+    "FinalGems",
+    "FinalGold",
+    "Guard",
+    "Alarm",
+    "Grip",
+    "Delayed",
+    "BlackoutA",
+    "BlackoutB",
+    "FogB",
+    "SurgeB",
+    "LowB",
+    "HighB",
+    "End",
+    "Reward",
+    "Arm6",
+    "Pull6",
+    "Pull15",
+    "Tip",
+    "FinalDock",
+    "FinalRepair"
+  ],
+  "grapple": {
+    "r15Frames": [
+      64,
+      63
+    ],
+    "delay100": [
+      65,
+      65
+    ],
+    "delay100AndTurn": [
+      64,
+      65
+    ],
+    "quickCancel": [
+      0,
+      13
+    ],
+    "r6Frames": [
+      65,
+      65
+    ],
+    "maxContactDriftStuds": 0,
+    "exit": [
+      [
+        "Pylon",
+        0.000049,
+        "-2, 3.4963197708129883, 70"
+      ],
+      [
+        "attached",
+        0.1676098,
+        "-1.9999998807907104, 3.4963197708129883, 70"
+      ],
+      [
+        "released",
+        0.2647661,
+        "395, 125, 15"
+      ],
+      [
+        "escaped",
+        0.2649343,
+        "395, 125, 15"
+      ]
+    ]
+  }
+}
