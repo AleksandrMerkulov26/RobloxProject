@@ -225,6 +225,16 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
     model.Parent = securityContainer or workspace
 
     task.spawn(function()
+        -- Recheck after navigation yields. Only solid Warehouse geometry occludes the dog.
+        local facility=workspace:FindFirstChild("HeistFacility")
+        local warehouse=facility and facility:HasTag("WarehouseSlice")
+        local walls=RaycastParams.new()
+        walls.FilterType=Enum.RaycastFilterType.Include
+        walls.RespectCanCollide=true
+        if facility then walls.FilterDescendantsInstances={facility} end
+        local function visible(target: BasePart): boolean
+            return not warehouse or workspace:Raycast(root.Position,target.Position-root.Position,walls)==nil
+        end
         local lastDogPathComputeTime = 0
         local cachedDogWaypoints: { PathWaypoint } = {}
         local dogWaypointIndex = 2
@@ -309,7 +319,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 if hrp and hum and hum.Health > 0
                     and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player))
                     and player:GetAttribute("IsDowned") ~= true then
-                    if (hrp.Position - root.Position).Magnitude <= 20 then
+                    if (hrp.Position - root.Position).Magnitude <= 20 and visible(hrp) then
                         targetPlayerRoot = hrp
                         break
                     end
@@ -320,7 +330,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 -- Погоня и укус
                 humanoid.WalkSpeed = 23
                 DogNavigateTo(targetPlayerRoot.Position)
-                if (targetPlayerRoot.Position - root.Position).Magnitude <= 5 then
+                if (targetPlayerRoot.Position - root.Position).Magnitude <= 5 and visible(targetPlayerRoot) then
                     local targetHum = targetPlayerRoot.Parent and targetPlayerRoot.Parent:FindFirstChildOfClass("Humanoid")
                     if targetHum then
                         if applyPlayerDamageFn then

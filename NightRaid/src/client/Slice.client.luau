@@ -532,16 +532,17 @@ local function warehouse(folder)
     for _, current in workspace:GetChildren() do
         if current.Name == "GuardNPC" then task.spawn(patrol,current) end
     end
-    local sectors=folder:FindFirstChild("Sectors")
-    if sectors then
-        for _,part in sectors:GetChildren() do
-            dress(part)
+    -- The tag may replicate before Sectors or before its children on later raids.
+    local function onChild(o)
+        if o.Name=="Sectors" and o:IsA("Folder") then
+            o.ChildAdded:Connect(dress)
+            for _,part in o:GetChildren() do dress(part) end
+        else
+            dress(o)
         end
     end
-    for _,o in folder:GetChildren() do
-        dress(o)
-    end
-    folder.ChildAdded:Connect(dress)
+    folder.ChildAdded:Connect(onChild)
+    for _,o in folder:GetChildren() do onChild(o) end
 end
 
 -- One tracker per raid. Collectible identity is supplied by the existing prompt.
