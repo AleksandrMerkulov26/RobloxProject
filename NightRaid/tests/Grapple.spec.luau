@@ -239,6 +239,18 @@ do
         for key,value in counts do assert(value==n,key.." count "..value.." expected "..n) end
     end
     expect(2)
+    -- The template cache often finishes after the first character has spawned.
+    view.setArt(function(parent,name)
+        return child("MeshPart",name,parent)
+    end)
+    expect(2)
+    for _,name in {"Launcher96","Hook96"} do
+        local count=0
+        for _,o in scene:GetDescendants() do
+            if o.Name==name then count+=1 end
+        end
+        assert(count==2,"failed late upgrade "..name)
+    end
     for _,p in roster do
         for i=1,10 do
             local tool=child("Tool",if i%2==0 then "Taser" else "Other",p.Character)

@@ -136,7 +136,9 @@ local function build(facility: Folder, vaultDoor: Part)
     -- Visible low-cost fallback volumes, also used by navigation and sight rays.
     local function station(name: string, size: Vector3, foot: Vector3, yaw: number?)
         local p=part(name,size,foot+V(0,size.Y/2,0),steel)
-        if yaw then p.CFrame *= CFrame.Angles(0,math.rad(yaw),0) end
+        if yaw then
+            p.CFrame *= CFrame.Angles(0,math.rad(yaw),0)
+        end
     end
     station("Receiving96",V(7,3,3.8),V(-34,0,-115))
     station("Scale96",V(6,.27,5),V(-26,0,-117))

@@ -27,7 +27,9 @@ end
 local truckKey = "Warehouse_Truck_A"
 local depot=table.clone(require(script.Parent.Env95))
 local shift=require(script.Parent.Shift96)
-for name,entry in shift do depot[name]=entry end
+for name,entry in shift do
+    depot[name]=entry
+end
 local sharedAtlas
 local function makeAtlas(isDepot)
     local size = if isDepot then Vector2.new(512,512) else Vector2.new(1024,1024)
@@ -130,6 +132,9 @@ local function decode(name, entry, mesh)
             template.TextureContent=Content.fromObject(atlas)
         end
         script:SetAttribute("TruckMode",if atlas then "EditableImage" else "VertexColor")
+    end
+    if name=="Taser96" or name=="Launcher96" then
+        template.Color=rgb(158,164,177)
     end
     template.Material = Enum.Material[entry[1]]
     library[name] = {template,CF(center),content,atlas}
@@ -348,6 +353,11 @@ local function warehouse(folder)
         V(-60,21,-70),V(87,10,-92),V(60,9,-18),V(-81,10,106),V(-68,8,105),V(-59,16,-59),V(30,9,130),V(-30,9,130),V(0,9,82),
         V(-88,10,-64),V(58,10,-64),V(-10,9,-38),V(-10,9,15),V(0,10,-121)} do
         local color=if pos.Z==82 then cyan elseif pos.Z==-64 then amber else ice
+        local ceiling=if pos.X==-103 then 18 elseif pos.X==98 then 16 elseif pos.X==-60 or pos.X==-59 then 25
+            elseif pos.X==87 then 15 elseif pos.Z==105 or pos.Z==106 then 18 elseif pos.Z==-18 then 34
+            elseif pos.Z==-38 then 22 elseif pos.Z==82 then 18 else 60
+        local drop=ceiling-pos.Y
+        panel(folder,"ReserveDrop",V(.08,drop,.08),CF(pos+V(0,drop/2,0)),rgb(57,66,79))
         local marker=panel(folder,"Reserve",V(3,.13,.35),CF(pos),dim(color,.64),neon)
         illuminate(marker,pos,color,if pos.X==-81 then 1.65 elseif pos.X==-59 then .32 else .68,24)
     end
@@ -361,6 +371,9 @@ local function warehouse(folder)
     detail("Plan96",105.9,7,-90,-90)
     detail("Drain96",-103,.043,0)
     detail("Drain96",98,.043,51)
+    for _,x in {-25,5} do
+        sign(folder,CF(x,9.4,-33.35)*CFrame.Angles(0,math.pi,0),5,1.35,if x<0 then "B / 01" else "B / 02",amber)
+    end
     sign(folder,CF(-103,9.7,-15.31),8,1.6,"−18 °C   /   C-02",ice)
     sign(folder,CF(20,5.97,-37.4),5,1,"CHARGE  04",amber)
     for _,side in {-1,1} do
@@ -369,6 +382,7 @@ local function warehouse(folder)
         detail("BayMark96",18*side,.08,-133)
         detail("BayMark96",30*side,.08,135,180)
         detail("Mirror96",-10+side*12,8,-33.6,180)
+        panel(folder,"Bracket",V(.15,.16,.9),CF(-10+side*12,8,-33.1),rgb(61,74,85))
         detail("Skirt96",60,if side==1 then 2.2 else 6.3,-38.72)
         for z=-130,130,20 do
             detail("Skirt96",side*148.96,2.1,z,-90*side)
@@ -391,7 +405,9 @@ local function warehouse(folder)
                     o.LocalTransparencyModifier=1
                     if o.Name=="Bundle96" and v.X>0 then
                         local film=place(o,"Wrap96",base)
-                        if film then film.Transparency=.72 end
+                        if film then
+                            film.Transparency=.72
+                        end
                     end
                 end
             end
@@ -536,13 +552,17 @@ local function warehouse(folder)
     local function onChild(o)
         if o.Name=="Sectors" and o:IsA("Folder") then
             o.ChildAdded:Connect(dress)
-            for _,part in o:GetChildren() do dress(part) end
+            for _,part in o:GetChildren() do
+                dress(part)
+            end
         else
             dress(o)
         end
     end
     folder.ChildAdded:Connect(onChild)
-    for _,o in folder:GetChildren() do onChild(o) end
+    for _,o in folder:GetChildren() do
+        onChild(o)
+    end
 end
 
 -- One tracker per raid. Collectible identity is supplied by the existing prompt.

@@ -231,7 +231,9 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
         local walls=RaycastParams.new()
         walls.FilterType=Enum.RaycastFilterType.Include
         walls.RespectCanCollide=true
-        if facility then walls.FilterDescendantsInstances={facility} end
+        if facility then
+            walls.FilterDescendantsInstances={facility}
+        end
         local function visible(target: BasePart): boolean
             return not warehouse or workspace:Raycast(root.Position,target.Position-root.Position,walls)==nil
         end

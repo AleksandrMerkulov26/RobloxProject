@@ -52,7 +52,9 @@ return function(place,library)
                     end
                 end
             end
-            local hit=workspace:Raycast(part.Position,Vector3.new(0,-8,0))
+            local floor=RaycastParams.new()
+            floor.RespectCanCollide=true
+            local hit=workspace:Raycast(part.Position,Vector3.new(0,-8,0),floor)
             local finish=if hit then hit.Position+Vector3.new(0,.45,0) else part.Position
             local mesh=place(part,"Smoke96",CF(start))
             task.spawn(function()
@@ -67,7 +69,9 @@ return function(place,library)
         end
     end
     workspace.DescendantAdded:Connect(onPart)
-    for _,o in workspace:GetDescendants() do onPart(o) end
+    for _,o in workspace:GetDescendants() do
+        onPart(o)
+    end
     run.RenderStepped:Connect(function()
         for handle,mesh in held do
             local char=handle.Parent and handle.Parent.Parent
@@ -85,7 +89,9 @@ return function(place,library)
                 handle.LocalTransparencyModifier=1
                 mesh.CFrame=base*library.Taser96[2]
             else
-                if mesh~=true then mesh:Destroy() end
+                if mesh~=true then
+                    mesh:Destroy()
+                end
                 if handle:IsDescendantOf(workspace) then
                     handle.LocalTransparencyModifier=1
                     held[handle]=true

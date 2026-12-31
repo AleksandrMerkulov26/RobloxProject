@@ -87,7 +87,7 @@ local function equip(player, hand)
     muzzle.Name = "GrappleMuzzle"
     muzzle.Position = V(0,0,-.756)
     muzzle.Parent = model.PrimaryPart
-    local rig = {hand=hand, model=model, muzzle=muzzle, tip=hook()}
+    local rig = {hand=hand, model=model, muzzle=muzzle, tip=hook(), art=art}
     rigs[player] = rig
     return rig
 end
@@ -162,7 +162,7 @@ local function update(player)
         return
     end
     local rig = rigs[player]
-    if rig and rig.hand~=hand then
+    if rig and (rig.hand~=hand or (rig.art~=art and not active[player])) then
         View.clear(player)
         unequip(player)
         rig=nil
