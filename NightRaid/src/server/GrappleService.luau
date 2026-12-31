@@ -54,7 +54,7 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
         local char = player.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
         local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if not char or char:FindFirstChild("Taser") or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
+        if not char or char:FindFirstChildOfClass("Tool") or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
         local kit = loadoutFor(player)
         local delta = target - root.Position
         local distance = delta.Magnitude
@@ -121,7 +121,7 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
                 pull.lastProgress = now
             end
             if not allowed(player) or not player.Character or root.Parent ~= player.Character
-                or player.Character:FindFirstChild("Taser")
+                or player.Character:FindFirstChildOfClass("Tool")
                 or pull.hum.Health <= 0 or not pull.anchor:IsDescendantOf(workspace)
                 or now - pull.started >= 1.8 or now - pull.lastProgress > 0.4 or not root:CanSetNetworkOwnership()
                 or root:GetNetworkOwner() ~= nil then

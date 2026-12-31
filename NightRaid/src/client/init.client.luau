@@ -249,7 +249,7 @@ local function FireGrapple()
     local char = player.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not char or char:FindFirstChild("Taser") or not hrp or not hum or hum.Health <= 0 or grappleRequested then return end
+    if not char or char:FindFirstChildOfClass("Tool") or not hrp or not hum or hum.Health <= 0 or grappleRequested then return end
 
     local cam = workspace.CurrentCamera
     local vSize = cam.ViewportSize

@@ -21,13 +21,20 @@ local root = {
     SetNetworkOwnershipAuto = function() automatic = true end,
 }
 local taserEquipped = false
+local otherTool = false
 local char = {
     FindFirstChild = function(_, name)
         if name == "HumanoidRootPart" then return root end
         if name == "Taser" and taserEquipped then return {} end
         return nil
     end,
-    FindFirstChildOfClass = function() return hum end,
+    FindFirstChildOfClass = function(_, class)
+        if class == "Tool" then
+            if taserEquipped or otherTool then return {} end
+            return nil
+        end
+        return hum
+    end,
 }
 root.Parent = char
 local player = {Character = char, GetAttribute = function(_, k) return k == "IsDowned" and not allowed end}
@@ -82,6 +89,9 @@ hit = {Position = target, Distance = 100, Instance = anchor}
 taserEquipped = true
 reject(target, "equipped taser blocks grapple")
 taserEquipped = false
+otherTool = true
+reject(target, "other tool occupies hand")
+otherTool = false
 reject("bad", "type")
 reject(Vector3.new(0/0, 0, 0), "nonfinite")
 reject(Vector3.new(101, 0, 0), "outside kit range")
