@@ -426,13 +426,51 @@ end
 local function watchLoot(folder)
     local items=workspace:WaitForChild("LootItems")
     local active={}
+    local player=game:GetService("Players").LocalPlayer
+    local selected
+    local function focus()
+        local camera=workspace.CurrentCamera
+        local char=player.Character
+        local root=char and char:FindFirstChild("HumanoidRootPart")
+        local best,score=nil,math.huge
+        if camera and root and player:GetAttribute("RaidParticipant") and not player:GetAttribute("Eliminated")
+            and not player:GetAttribute("IsDowned") then
+            local params=RaycastParams.new()
+            params.FilterDescendantsInstances={char}
+            local eye=camera.CFrame.Position
+            for item,row in active do
+                local distance=(item.Position-root.Position).Magnitude
+                if distance>row.range or item.Parent~=items or not row.prompt.Enabled then continue end
+                local _,visible=camera:WorldToViewportPoint(item.Position)
+                if not visible then continue end
+                local ray=item.Position-eye
+                local cost=(1-camera.CFrame.LookVector:Dot(ray.Unit))*32+distance*.09
+                if selected==item then cost-=.08 end
+                if cost>=score then continue end
+                local hit=workspace:Raycast(eye,ray,params)
+                if hit and hit.Instance~=item then continue end
+                local near=workspace:Raycast(root.Position,item.Position-root.Position,params)
+                if near and near.Instance~=item then continue end
+                best,score=item,cost
+            end
+        end
+        if best~=selected then
+            if selected and active[selected] then active[selected].prompt.MaxActivationDistance=0 end
+            if best then active[best].prompt.MaxActivationDistance=active[best].range end
+            selected=best
+        end
+    end
     local function add(o)
         if not o:IsA("BasePart") or active[o] then return end
         local prompt=o:FindFirstChildOfClass("ProximityPrompt") or o:WaitForChild("ProximityPrompt",3)
         if not prompt or o.Parent~=items or not folder.Parent or active[o] then return end
+        local range=math.min(prompt.MaxActivationDistance,10)
+        prompt.MaxActivationDistance=0
+        prompt.RequiresLineOfSight=true
         local id=string.match(prompt:GetAttribute("ObjectKey") or "","^Loot_(%w+)$")
         local key="Shared_"..(id or "LootCase").."_A"
         local mesh=place(o,if library[key] then key else "Shared_LootCase_A",o.CFrame)
+        local details={}
         if not mesh then
             mesh=panel(o,"FallbackCase",V(1.48,.9,1.22),o.CFrame,rgb(51,62,81))
         end
@@ -441,27 +479,51 @@ local function watchLoot(folder)
         mesh.Size*=scale
         local beacon=panel(o,"LootSignal",V(.25,.07,.07),o.CFrame,dim(o.Color,.72),neon)
         o.LocalTransparencyModifier=1
-        active[o]={mesh,beacon}
+        if not mesh:IsA("MeshPart") then
+            for _,x in {-.47,.47} do
+                table.insert(details,{panel(o,"CaseBand",V(.115,.94,1.26),o.CFrame,rgb(141,157,167)),CF(x,0,0)})
+            end
+            table.insert(details,{panel(o,"Latch",V(.38,.22,.07),o.CFrame,rgb(238,162,70)),CF(0,.1,-.63)})
+        end
+        active[o]={mesh,beacon,prompt=prompt,range=range,details=details,key=key}
     end
     local link=items.ChildAdded:Connect(add)
     for _,o in items:GetChildren() do
         task.spawn(add,o)
     end
     local track
-    track=RunService.RenderStepped:Connect(function()
+    local elapsed=.1
+    track=RunService.RenderStepped:Connect(function(dt)
+        elapsed+=dt
+        if elapsed>=.075 then
+            elapsed=0
+            focus()
+        end
         for o,pair in active do
             local shell,signal=pair[1],pair[2]
             if o.Parent~=items or not folder.Parent then
+                for _,d in pair.details do d[1]:Destroy() end
                 o.LocalTransparencyModifier=0
                 shell:Destroy()
                 signal:Destroy()
                 active[o]=nil
-            elseif pair[3]~=o.CFrame then
+            else
+                if not shell:IsA("MeshPart") and (library[pair.key] or library.Shared_LootCase_A) then
+                    shell:Destroy()
+                    for _,d in pair.details do d[1]:Destroy() end
+                    table.clear(pair.details)
+                    shell=place(o,if library[pair.key] then pair.key else "Shared_LootCase_A",o.CFrame)
+                    shell.Color=rgb(218,220,224)
+                    shell.Size*=math.min(1,1.92/math.max(shell.Size.X,shell.Size.Z))
+                    pair[1],pair[3]=shell,nil
+                end
+                if pair[3]==o.CFrame then continue end
                 -- Keep the silhouette upright on a tumbling 1.4-stud physics carrier.
                 local p=o.CFrame
                 local bottom=(math.abs(p.RightVector.Y)+math.abs(p.UpVector.Y)+math.abs(p.LookVector.Y))*.7
                 local base=CF(p.Position-V(0,bottom,0))
                 shell.CFrame=base*CF(0,shell.Size.Y/2,0)
+                for _,d in pair.details do d[1].CFrame=shell.CFrame*d[2] end
                 signal.CFrame=base*CF(0,shell.Size.Y+.06,0)
                 pair[3]=p
             end
@@ -504,6 +566,7 @@ local function listen(tag, decorate)
     end
 end
 
+listen("WarehouseSlice",watchLoot)
 -- One editable mesh at a time. Prioritize the lobby, then warm the shared cache.
 local count=0
 local function loadTemplate(name,entry)
@@ -549,7 +612,6 @@ end
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
 listen("NRProp",prop)
-listen("WarehouseSlice",watchLoot)
 if count==0 then return end
 
 -- Scope the client lighting override to the two dressed areas.
