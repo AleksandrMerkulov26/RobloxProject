@@ -110,15 +110,30 @@ local function npc(name)
     return model, part
 end
 local guard, chest = npc("GuardNPC")
+local second, arm = npc("GuardNPC")
+local guards = {guard, second}
 local dog, paw = npc("PatrolDog")
 local otherDog = npc("PatrolDog")
-assert(stun.apply(chest, guard, security, 10))
+assert(stun.apply(chest, guards, security, 10))
 assert(stun.active(guard, 11) and not stun.active(dog, 11))
-assert(not stun.apply(chest, guard, security, 14))
-assert(stun.apply(paw, guard, security, 14))
+assert(not stun.apply(chest, guards, security, 14))
+assert(stun.apply(paw, guards, security, 14))
 assert(not stun.active(guard, 15) and stun.active(dog, 15))
 assert(not stun.active(otherDog, 15) and not stun.active(dog, 19))
-assert(not stun.apply(security, guard, security, 20))
-assert(stun.apply(chest, guard, security, 20))
+assert(not stun.apply(security, guards, security, 20))
+assert(stun.apply(chest, guards, security, 20))
+assert(stun.apply(arm, guards, security, 21))
+assert(not stun.active(guard, 25) and stun.active(second, 25))
+assert(not stun.active(dog, 25))
 security:Destroy()
 print("Security: independent stun timers and expiry passed")
+
+local patrols = require("../src/server/WarehousePatrols")
+local anchors = {}
+for n=1,13 do anchors[n] = V(n, 0, 0) end
+local routes = patrols(anchors)
+assert(#routes == 2 and routes[1] ~= routes[2])
+for _,point in routes[1] do assert(point.X >= 4 and point.X <= 8) end
+for _,point in routes[2] do assert(point.X >= 10 and point.X <= 13) end
+assert(#routes[1] == 8 and #routes[2] == 4)
+print("Warehouse: upper and ground patrol loops passed")

@@ -404,6 +404,13 @@ function RoundController.StartGameLoop()
             local guardSpawn = selectedMap.GuardSpawns[1] or Vector3.new(-15, 3, -15)
             local adaptedWaypoints = LearningGuardService.GetAdaptiveWaypoints(selectedMap.GuardWaypoints or {})
             local guardModel = GuardAI.SpawnGuard(guardSpawn, adaptedWaypoints)
+            if selectedMap.Id == "Warehouse" then
+                -- Keep the adaptive lead in the replay. The other patrols stay on local loops.
+                local routes = require(script.Parent:WaitForChild("WarehousePatrols"))(selectedMap.GuardWaypoints)
+                for _, points in routes do
+                    GuardAI.SpawnGuard(points[#points], points)
+                end
+            end
             GuardAI.SpawnPatrolDog(guardSpawn + Vector3.new(10, 0, 10))
 
             if selectedMap.Cameras then

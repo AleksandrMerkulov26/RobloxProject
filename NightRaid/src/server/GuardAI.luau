@@ -32,9 +32,9 @@ else
 end
 
 local stun = require(script.Parent:WaitForChild("SecurityStun"))
-local guardAlertUntil = 0
+local guards: {Model} = {}
 local currentSuspiciousNoise: { Position: Vector3, Radius: number, Timestamp: number }? = nil
-local activeGuardModel: Model? = nil
+
 
 local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local getActiveNightEventFn: (() -> any)?
@@ -59,22 +59,21 @@ function GuardAI.RegisterNoise(position: Vector3, radius: number)
 end
 
 function GuardAI.Stun(hit: Instance): boolean
-    return stun.apply(hit, activeGuardModel, securityContainer, os.clock())
+    return stun.apply(hit, guards, securityContainer, os.clock())
 end
 
 function GuardAI.GetGuardModel(): Model?
-    return activeGuardModel
+    return guards[1]
 end
 
 function GuardAI.ClearAllEntities()
     if securityContainer then
         securityContainer:ClearAllChildren()
     end
-    local oldGuard = workspace:FindFirstChild("GuardNPC")
-    if oldGuard then oldGuard:Destroy() end
-
-    activeGuardModel = nil
-    guardAlertUntil = 0
+    for _, guard in guards do
+        guard:Destroy()
+    end
+    table.clear(guards)
     currentSuspiciousNoise = nil
 end
 
@@ -357,9 +356,8 @@ end
 -- 3. ОСНОВНОЙ ОХРАННИК (GuardNPC)
 -- ========================================================
 function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): Model
-    local oldGuard = workspace:FindFirstChild("GuardNPC")
-    if oldGuard then oldGuard:Destroy() end
-    guardAlertUntil = 0
+    local guardAlertUntil = 0
+    local heardNoise = nil
 
     local model = Instance.new("Model")
     model.Name = "GuardNPC"
@@ -421,7 +419,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     humanoid.Parent = model
 
     model.Parent = workspace
-    activeGuardModel = model
+    table.insert(guards, model)
 
     local waypoints = customWaypoints or {
         Vector3.new(-45, 3, -45),
@@ -622,13 +620,13 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     searchStartedAt = os.clock()
                 end
 
-                if currentState ~= "Search" and currentSuspiciousNoise
+                if currentState ~= "Search" and currentSuspiciousNoise and currentSuspiciousNoise ~= heardNoise
                     and (os.clock() - currentSuspiciousNoise.Timestamp) < 6
                     and LootLogic.IsNoiseAudible(root.Position, currentSuspiciousNoise.Position, currentSuspiciousNoise.Radius) then
                     guardAlertUntil = math.max(guardAlertUntil, os.clock() + 12)
                     currentState = "Investigate"
                     investigateTarget = currentSuspiciousNoise.Position
-                    currentSuspiciousNoise = nil
+                    heardNoise = currentSuspiciousNoise
                 end
 
                 if currentState == "Search" and lastKnownPlayerPosition then

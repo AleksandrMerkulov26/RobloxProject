@@ -345,9 +345,11 @@ local function warehouse(folder)
             tintLaser(laser)
         end
     end
+    local dressedGuards = {}
     local function patrol(guard)
         if not (library.Warehouse_Patrol_A and library.Warehouse_Boot_A) then return end
-        if guard.Name~="GuardNPC" then return end
+        if guard.Name~="GuardNPC" or dressedGuards[guard] then return end
+        dressedGuards[guard] = true
         local root=guard:WaitForChild("HumanoidRootPart",5)
         local head=guard:WaitForChild("Head",5)
         if not (root and head and guard.Parent and folder.Parent) then return end
@@ -411,9 +413,8 @@ local function warehouse(folder)
         end
         grade:Destroy()
     end)
-    local current=workspace:FindFirstChild("GuardNPC")
-    if current then
-        task.spawn(patrol,current)
+    for _, current in workspace:GetChildren() do
+        if current.Name == "GuardNPC" then task.spawn(patrol,current) end
     end
     for _,o in folder:GetChildren() do
         dress(o)
