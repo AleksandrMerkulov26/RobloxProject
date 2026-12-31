@@ -133,6 +133,38 @@ local function build(facility: Folder, vaultDoor: Part)
     local cargo = V(6,4,5)
     local post = V(2,18,2)
     local bin = V(5,4,4)
+    -- Visible low-cost fallback volumes, also used by navigation and sight rays.
+    local function station(name: string, size: Vector3, foot: Vector3, yaw: number?)
+        local p=part(name,size,foot+V(0,size.Y/2,0),steel)
+        if yaw then p.CFrame *= CFrame.Angles(0,math.rad(yaw),0) end
+    end
+    station("Receiving96",V(7,3,3.8),V(-34,0,-115))
+    station("Scale96",V(6,.27,5),V(-26,0,-117))
+    station("Film96",V(5,4.84,1.8),V(-41,0,-116))
+    station("Charge96",V(3.4,5,1.54),V(20,0,-38))
+    station("Fork96",V(4.6,2.55,5.6),V(20,0,-33))
+    part("ForkFrame",V(4.1,.3,4.18),V(20,6.85,-33.27),yellow)
+    part("ForkFrame",V(2.2,2,.48),V(20,3.65,-34.49),dark)
+    for _,side in {-1,1} do
+        part("ForkFrame",V(.41,7.36,.5),V(20+1.58*side,3.82,-30.4),dark)
+        part("ForkFrame",V(.5,.28,4.24),V(20+1.17*side,.23,-27.83),steel)
+    end
+    station("Files96",V(4,6,2),V(-51,12.5,-74.7))
+    station("Lockers96",V(4,8,2),V(-71,0,-74))
+    station("Server96",V(4,8,2),V(77,0,-99))
+    station("Server96",V(4,8,2),V(101,0,-99))
+    station("Spares96",V(4.8,4.1,1.8),V(97.5,0,60),180)
+    station("Vent96",V(4,8,2),V(-93,0,112),90)
+    for _,side in {-1,1} do
+        station("Lockers96",V(4,8,2),V(60+side*7.9,0,-29),-90*side)
+        station("Bundle96",V(4,2.45,2.82),V(side*30,0,127),180)
+        station("Bundle96",V(4,2.45,2.82),V(side*17,0,-12))
+        prop("Jack",V(3,4,6),V(side*18,0,-6))
+        for j=0,3 do
+            prop("PalletWood",V(4,.55,3),V(-36,j*.55,-107+side*2))
+        end
+    end
+
     local desk = V(7,5,4)
     local locker = V(5,7,2)
     local panel = V(4,6,1)
@@ -158,7 +190,7 @@ local function build(facility: Folder, vaultDoor: Part)
         end
         prop("Pylon",post,V(side*30,0,-104))
         -- The truck roof sits just three studs below the left pendant.
-        local power = if side < 0 then 0.18 else 1.75
+        local power = if side < 0 then 0.08 else 1.75
         lamp(V(side*17,13,-113),60,if side==1 then warm else cold,35,power)
     end
     part("DockHeader",V(62,2,3),V(0,19,-104),steel)
@@ -295,7 +327,8 @@ local function build(facility: Folder, vaultDoor: Part)
     ladder(119.5,49,18)
     -- F-05. Monitoring suite and electrical isolation.
     bay("F-05   /   CCTV",V(89,0,-86),0,36,30,15,aqua)
-    prop("Security",V(9,8,4),V(87,0,-98))
+    prop("Security",V(13,9.5,1.18),V(87,0,-98))
+    part("Console",V(13,3,2.7),V(87,1.5,-96.1),dark)
     prop("Panel",panel,V(96,1,-100),0,true)
     prop("Locker",locker,V(73,0,-89),90)
     prop("Desk",desk,V(76,0,-78),90)

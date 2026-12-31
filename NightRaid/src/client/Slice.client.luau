@@ -25,7 +25,9 @@ end
 
 -- Palette, signed positions in 1/256 stud units and indexed, flat-shaded triangles.
 local truckKey = "Warehouse_Truck_A"
-local depot=require(script.Parent.Env95)
+local depot=table.clone(require(script.Parent.Env95))
+local shift=require(script.Parent.Shift96)
+for name,entry in shift do depot[name]=entry end
 local sharedAtlas
 local function makeAtlas(isDepot)
     local size = if isDepot then Vector2.new(512,512) else Vector2.new(1024,1024)
@@ -114,7 +116,7 @@ local function decode(name, entry, mesh)
     local template = decorative(AssetService:CreateMeshPartAsync(content,{
         CollisionFidelity = Enum.CollisionFidelity.Box,
     }))
-    template.CastShadow = name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
+    template.CastShadow = not shift[name] and name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
     template.Name = name
     template.Color = rgb(171,174,183)
     if depot[name] then
@@ -341,9 +343,59 @@ local function warehouse(folder)
     for _,ends in {{V(-100,0,-65),V(-76,0,-65)},{V(70,0,-65),V(46,0,-65)}} do
         place(folder,"Stairs",CFrame.lookAt(ends[1],ends[2])*CF(0,-.55,-.84))
     end
+    -- Battery-backed fixtures stay local to wayfinding and work surfaces.
+    for _,pos in {V(-34,8,-111),V(20,9,-29),V(-103,9,-9),V(98,9,54),
+        V(-60,21,-70),V(87,10,-92),V(60,9,-18),V(-81,10,106),V(-68,8,105),V(-59,16,-59),V(30,9,130),V(-30,9,130),V(0,9,82),
+        V(-88,10,-64),V(58,10,-64),V(-10,9,-38),V(-10,9,15),V(0,10,-121)} do
+        local color=if pos.Z==82 then cyan elseif pos.Z==-64 then amber else ice
+        local marker=panel(folder,"Reserve",V(3,.13,.35),CF(pos),dim(color,.64),neon)
+        illuminate(marker,pos,color,if pos.X==-81 then 1.65 elseif pos.X==-59 then .32 else .68,24)
+    end
+    local function detail(name,x,y,z,yaw)
+        place(folder,name,CF(x,y,z)*CFrame.Angles(0,math.rad(yaw or 0),0))
+    end
+    detail("Cold96",-103,1,-16)
+    detail("Plan96",-60,21,-75.75)
+    detail("Clock96",-65.7,21,-75.75)
+    detail("Blinds96",-61,19.3,-54)
+    detail("Plan96",105.9,7,-90,-90)
+    detail("Drain96",-103,.043,0)
+    detail("Drain96",98,.043,51)
+    sign(folder,CF(-103,9.7,-15.31),8,1.6,"−18 °C   /   C-02",ice)
+    sign(folder,CF(20,5.97,-37.4),5,1,"CHARGE  04",amber)
+    for _,side in {-1,1} do
+        detail("Bump96",18*side,0,-148.3)
+        detail("Bump96",30*side,0,148.3,180)
+        detail("BayMark96",18*side,.08,-133)
+        detail("BayMark96",30*side,.08,135,180)
+        detail("Mirror96",-10+side*12,8,-33.6,180)
+        detail("Skirt96",60,if side==1 then 2.2 else 6.3,-38.72)
+        for z=-130,130,20 do
+            detail("Skirt96",side*148.96,2.1,z,-90*side)
+        end
+        for z=-100,100,50 do
+            detail("Warehouse_Truss_A",side*68,54,z)
+        end
+        local edge=panel(folder,"DoorEdge",V(.14,9,.14),CF(60+side*9,5,-19.2),amber,neon)
+        edge.Transparency=.23
+    end
     local function dress(o)
         if not o:IsA("BasePart") then return end
         local v = o.Position
+        if o.Parent and o.Parent.Name=="Sectors" then
+            if (o.Name=="ForkFrame" and library.Fork96) or (o.Name=="Console" and library.CCTV96) then
+                o.LocalTransparencyModifier=1
+            elseif shift[o.Name] then
+                local base=o.CFrame*CF(0,-o.Size.Y/2,0)
+                if place(o,o.Name,base) then
+                    o.LocalTransparencyModifier=1
+                    if o.Name=="Bundle96" and v.X>0 then
+                        local film=place(o,"Wrap96",base)
+                        if film then film.Transparency=.72 end
+                    end
+                end
+            end
+        end
         if (o.Name=="DispatchPost" or o.Name=="DispatchShelf") and library.RackEmpty and library.RackPartial then
             o.LocalTransparencyModifier=1
         elseif o.Name=="CardboardBox" then
@@ -621,6 +673,13 @@ local function prop(proxy)
     local key=proxy:GetAttribute("Mesh")
     if not key or not proxy:IsA("BasePart") or not proxy:IsDescendantOf(workspace) then return end
     local upgrade=key:match("^Warehouse_(%w+)_A$")
+    if upgrade=="Desk" or upgrade=="Security" then
+        local name=if upgrade=="Desk" then "Office96" else "CCTV96"
+        if place(proxy,name,proxy.CFrame*CF(0,-proxy.Size.Y/2,0)) then
+            proxy.LocalTransparencyModifier=1
+            return
+        end
+    end
     if upgrade=="Storage" then
         upgrade=if proxy.Position.X < -80 then "Wrapped" elseif proxy.Position.Z>90 then "Reinforced" else "Crate"
     end
@@ -705,6 +764,8 @@ script:SetAttribute("DepotTextured",okAtlas)
 for name,entry in depot do
     loadTemplate(name,entry)
 end
+require(script.Parent.GrappleView).setArt(place)
+require(script.Parent.GadgetSkins)(place,library)
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
 listen("NRProp",prop)

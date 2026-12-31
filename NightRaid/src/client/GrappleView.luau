@@ -35,11 +35,20 @@ local alongBarrel = CFrame.Angles(0,math.pi/2,0)
 local rubber = Color3.fromRGB(25,31,42)
 
 -- Local -Z is the firing direction. The line ends at the hub, not at world zero.
+local art
+function View.setArt(place)
+    art=place
+end
+
 local function hook()
     local model = Instance.new("Model")
     model.Name = "GrappleHook"
     local hub = piece(model,V(.16,.16,.38),CF(),steel)
     model.PrimaryPart = hub
+    if art and art(model,"Hook96",CF()) then
+        hub.Transparency=1
+        return model
+    end
     cylinder(model,.09,.26,CF(0,0,.115)*alongBarrel,orange)
     for i=0,2 do
         local angle = CFrame.Angles(0,0,i*math.pi*2/3)
@@ -55,24 +64,28 @@ local function equip(player, hand)
     -- Insulated grip, transverse cable drum and stepped ferrule. The geometry is
     -- local to the launcher so the same model works with either hand rig.
     model.PrimaryPart = piece(model,V(.37,.26,1.08),CF(),dark)
-    piece(model,V(.23,.45,.24),CF(0,-.29,.24)*CFrame.Angles(-.18,0,0),rubber,Enum.Material.Rubber)
-    piece(model,V(.48,.1,.76),CF(0,-.12,-.14),orange)
-    cylinder(model,.53,.42,CF(0,.12,.17),steel)
-    for i=-2,2 do
-        cylinder(model,.045,.44,CF(i*.076,.12,.17),dark)
+    if art and art(model,"Launcher96",CF()) then
+        model.PrimaryPart.Transparency=1
+    else
+        piece(model,V(.23,.45,.24),CF(0,-.29,.24)*CFrame.Angles(-.18,0,0),rubber,Enum.Material.Rubber)
+        piece(model,V(.48,.1,.76),CF(0,-.12,-.14),orange)
+        cylinder(model,.53,.42,CF(0,.12,.17),steel)
+        for i=-2,2 do
+            cylinder(model,.045,.44,CF(i*.076,.12,.17),dark)
+        end
+        for _,side in {-1,1} do
+            cylinder(model,.075,.53,CF(side*.27,.12,.17),orange)
+            cylinder(model,.055,.25,CF(side*.32,.12,.17),rubber)
+            cylinder(model,.038,.12,CF(side*.36,.12,.17),steel)
+        end
+        cylinder(model,.42,.41,CF(0,0,-.43)*alongBarrel,dark)
+        cylinder(model,.13,.48,CF(0,0,-.52)*alongBarrel,orange)
+        cylinder(model,.095,.34,CF(0,0,-.65)*alongBarrel,steel)
+        piece(model,V(.19,.055,.24),CF(0,.2,-.28),Color3.fromRGB(47,150,157),Enum.Material.Neon)
     end
-    for _,side in {-1,1} do
-        cylinder(model,.075,.53,CF(side*.27,.12,.17),orange)
-        cylinder(model,.055,.25,CF(side*.32,.12,.17),rubber)
-        cylinder(model,.038,.12,CF(side*.36,.12,.17),steel)
-    end
-    cylinder(model,.42,.41,CF(0,0,-.43)*alongBarrel,dark)
-    cylinder(model,.13,.48,CF(0,0,-.52)*alongBarrel,orange)
-    cylinder(model,.095,.34,CF(0,0,-.65)*alongBarrel,steel)
-    piece(model,V(.19,.055,.24),CF(0,.2,-.28),Color3.fromRGB(47,150,157),Enum.Material.Neon)
     local muzzle = Instance.new("Attachment")
     muzzle.Name = "GrappleMuzzle"
-    muzzle.Position = V(0,0,-.7)
+    muzzle.Position = V(0,0,-.756)
     muzzle.Parent = model.PrimaryPart
     local rig = {hand=hand, model=model, muzzle=muzzle, tip=hook()}
     rigs[player] = rig
