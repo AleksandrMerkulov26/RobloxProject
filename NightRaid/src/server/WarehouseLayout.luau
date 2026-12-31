@@ -157,7 +157,9 @@ local function build(facility: Folder, vaultDoor: Part)
             line.CFrame*=CFrame.Angles(0,side*.48,0)
         end
         prop("Pylon",post,V(side*30,0,-104))
-        lamp(V(side*17,13,-113),60,if side==1 then warm else cold,35,2.4)
+        -- The truck roof sits just three studs below the left pendant.
+        local power = if side < 0 then 0.55 else 2.4
+        lamp(V(side*17,13,-113),60,if side==1 then warm else cold,35,power)
     end
     part("DockHeader",V(62,2,3),V(0,19,-104),steel)
     part("DockRim",V(61,.5,.3),V(0,19.5,-105.55),yellow,metal,true)
