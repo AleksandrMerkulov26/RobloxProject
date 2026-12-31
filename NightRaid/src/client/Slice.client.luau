@@ -264,9 +264,11 @@ local function warehouse(folder)
         if not camera then return end
         local p=camera.CFrame.Position
         local receiving=math.clamp((-p.Z-72)/23,0,1)*math.clamp((54-math.abs(p.X))/18,0,1)
-        local shelves=math.clamp((51-math.abs(p.Z))/16,0,1)*math.clamp((45-math.abs(p.X+10))/16,0,1)
+        local shelves=math.clamp((63-math.abs(p.Z))/16,0,1)*math.clamp((45-math.abs(p.X+10))/16,0,1)
         local target=defaultExposure-.83*math.max(receiving,shelves)
-        if lighting.FogEnd<=110 then target=defaultExposure end
+        if lighting.FogEnd<=110 then
+            target=defaultExposure
+        end
         lighting.ExposureCompensation+=(target-lighting.ExposureCompensation)*(1-math.exp(-dt*3))
     end)
     local function strip(pos,size,col,power,range)
@@ -317,6 +319,10 @@ local function warehouse(folder)
             strip(pos,V(.51,1.03,.58),amber,.84,16)
             place(folder,"Shared_Cage_A",CF(pos))
         end
+    end
+    -- Light the landings from the side so the deck cannot shadow the entire flight.
+    for _,x in {-88,58} do
+        strip(V(x,14,-61.6),V(3,.16,.4),amber,.84,20)
     end
     strip(V(-86,8,105),V(3,.18,1),rgb(188,220,179),1.2,24)
     strip(V(34,9,119),V(4,.18,1),ice,1.3,30)
@@ -509,7 +515,9 @@ local function watchLoot(folder)
                 if not visible then continue end
                 local ray=item.Position-eye
                 local cost=(1-camera.CFrame.LookVector:Dot(ray.Unit))*32+distance*.09
-                if selected==item then cost-=.08 end
+                if selected==item then
+                    cost-=.08
+                end
                 if cost>=score then continue end
                 local hit=workspace:Raycast(eye,ray,params)
                 if hit and hit.Instance~=item then continue end
@@ -519,8 +527,12 @@ local function watchLoot(folder)
             end
         end
         if best~=selected then
-            if selected and active[selected] then active[selected].prompt.MaxActivationDistance=0 end
-            if best then active[best].prompt.MaxActivationDistance=active[best].range end
+            if selected and active[selected] then
+                active[selected].prompt.MaxActivationDistance=0
+            end
+            if best then
+                active[best].prompt.MaxActivationDistance=active[best].range
+            end
             selected=best
         end
     end
@@ -549,7 +561,7 @@ local function watchLoot(folder)
             end
             table.insert(details,{panel(o,"Latch",V(.38,.22,.07),o.CFrame,rgb(238,162,70)),CF(0,.1,-.63)})
         end
-        active[o]={mesh,beacon,prompt=prompt,range=range,details=details,key=key}
+        active[o]={shell=mesh,signal=beacon,prompt=prompt,range=range,details=details,key=key}
     end
     local link=items.ChildAdded:Connect(add)
     for _,o in items:GetChildren() do
@@ -564,9 +576,11 @@ local function watchLoot(folder)
             focus()
         end
         for o,pair in active do
-            local shell,signal=pair[1],pair[2]
+            local shell,signal=pair.shell,pair.signal
             if o.Parent~=items or not folder.Parent then
-                for _,d in pair.details do d[1]:Destroy() end
+                for _,d in pair.details do
+                    d[1]:Destroy()
+                end
                 o.LocalTransparencyModifier=0
                 shell:Destroy()
                 signal:Destroy()
@@ -574,22 +588,26 @@ local function watchLoot(folder)
             else
                 if not shell:IsA("MeshPart") and (library[pair.key] or library.Shared_LootCase_A) then
                     shell:Destroy()
-                    for _,d in pair.details do d[1]:Destroy() end
+                    for _,d in pair.details do
+                        d[1]:Destroy()
+                    end
                     table.clear(pair.details)
                     shell=place(o,if library[pair.key] then pair.key else "Shared_LootCase_A",o.CFrame)
                     shell.Color=rgb(218,220,224)
                     shell.Size*=math.min(1,1.92/math.max(shell.Size.X,shell.Size.Z))
-                    pair[1],pair[3]=shell,nil
+                    pair.shell,pair.last=shell,nil
                 end
-                if pair[3]==o.CFrame then continue end
+                if pair.last==o.CFrame then continue end
                 -- Keep the silhouette upright on a tumbling 1.4-stud physics carrier.
                 local p=o.CFrame
                 local bottom=(math.abs(p.RightVector.Y)+math.abs(p.UpVector.Y)+math.abs(p.LookVector.Y))*.7
                 local base=CF(p.Position-V(0,bottom,0))
                 shell.CFrame=base*CF(0,shell.Size.Y/2,0)
-                for _,d in pair.details do d[1].CFrame=shell.CFrame*d[2] end
+                for _,d in pair.details do
+                    d[1].CFrame=shell.CFrame*d[2]
+                end
                 signal.CFrame=base*CF(0,shell.Size.Y+.06,0)
-                pair[3]=p
+                pair.last=p
             end
         end
         if not folder.Parent then
