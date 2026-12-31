@@ -107,6 +107,10 @@ end
 
 function View.start(player, root, target, origin, facility)
     View.clear(player)
+    local char = player.Character
+    if not char or root.Parent ~= char or char:FindFirstChildOfClass("Tool") then
+        return false
+    end
     local delta = target-origin
     local distance = delta.Magnitude
     if facility ~= workspace:FindFirstChild("HeistFacility") or not facility

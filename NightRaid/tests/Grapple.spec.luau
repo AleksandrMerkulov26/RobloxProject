@@ -189,3 +189,80 @@ check(not view.start(player,root,target,Vector3.zero,facility), "off-axis delaye
 root.Position = Vector3.new(10,0,0)
 check(not view.start(player,root,target,Vector3.zero,{}), "stale map confirmation")
 print("Grapple:", checks, "checks passed")
+
+-- Render lifecycle for two visible characters. This does not emulate replication.
+do
+    local roblox = require("@lune/roblox")
+    local fsView = require("@lune/fs")
+    local loader = require("@lune/luau")
+    local scene = roblox.Instance.new("Folder")
+    local roster = {}
+    local render,remove
+    local services = {
+        Players={
+            GetPlayers=function() return roster end,
+            PlayerRemoving={Connect=function(_,fn) remove=fn end},
+        },
+        RunService={BindToRenderStep=function(_,_,_,fn) render=fn end},
+        ReplicatedStorage={WaitForChild=function(self) return self end},
+    }
+    roblox.implementMethod("Model","PivotTo",function() end)
+    local view = loader.load(fsView.readFile("src/client/GrappleView.luau"),{
+        environment={
+            game={GetService=function(_,key) return services[key] end},
+            workspace=scene, Instance=roblox.Instance, Enum=roblox.Enum,
+            Vector3=roblox.Vector3, Color3=roblox.Color3, CFrame=roblox.CFrame,
+            require=function() return {GrappleDistance=90,Loadouts={}} end,
+        },injectGlobals=true,
+    })()
+    view.bind()
+    local function child(class,name,parent)
+        local o=roblox.Instance.new(class)
+        o.Name=name
+        o.Parent=parent
+        return o
+    end
+    for _,hand in {"Right Arm","RightHand"} do
+        local avatar=child("Model","Avatar",scene)
+        child("Part",hand,avatar).Position=roblox.Vector3.zero
+        child("Part","HumanoidRootPart",avatar).Position=roblox.Vector3.zero
+        child("Humanoid","Humanoid",avatar).Health=100
+        table.insert(roster,{Character=avatar,RaidParticipant=true,GetAttribute=function(self,k) return self[k] end})
+    end
+    local function expect(n)
+        render()
+        local counts={GrappleLauncher=0,GrappleMuzzle=0,GrappleHook=0}
+        for _,o in scene:GetDescendants() do
+            if counts[o.Name] then counts[o.Name]+=1 end
+            assert(o.ClassName~="WeldConstraint","stale weld")
+        end
+        for key,value in counts do assert(value==n,key.." count "..value.." expected "..n) end
+    end
+    expect(2)
+    for _,p in roster do
+        for i=1,10 do
+            local tool=child("Tool",if i%2==0 then "Taser" else "Other",p.Character)
+            expect(1)
+            assert(view.start(p,p.Character.HumanoidRootPart)==false,"late start while equipped")
+            tool:Destroy()
+            expect(2)
+        end
+        p.IsDowned=true
+        expect(1)
+        p.IsDowned=false
+        expect(2)
+        p.Character.Humanoid.Health=0
+        expect(1)
+        p.Character.Humanoid.Health=100
+        expect(2)
+    end
+    for i=1,5 do
+        for _,p in roster do p.RaidParticipant=false end
+        expect(0)
+        for _,p in roster do p.RaidParticipant=true end
+        expect(2)
+    end
+    while #roster>0 do remove(table.remove(roster)) end
+    expect(0)
+    print("Grapple view: two rigs, 20 switches and five participation cycles passed (mock render)")
+end
