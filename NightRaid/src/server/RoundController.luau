@@ -136,6 +136,13 @@ local function BuildRaidMap(mapConfig: MapConfig)
     raidEpoch += 1
     local expectedEpoch = raidEpoch
     currentMapConfig = mapConfig
+    -- Establish fill before player placement, independent of client mesh decode.
+    if mapConfig.Id == "Warehouse" then
+        Lighting.Ambient = Color3.fromRGB(40, 44, 54)
+        Lighting.OutdoorAmbient = Color3.fromRGB(37, 41, 52)
+        Lighting.FogStart = 44
+        Lighting.FogEnd = 215
+    end
     roundVaultUnlocked = false
     activeLootPositions = MapBuilder.BuildMap(mapConfig, function(doorPosition: Vector3, player: Player, withKeycard: boolean)
         roundVaultUnlocked = true
@@ -177,6 +184,11 @@ local function ApplyNightEvent(event: any)
     activeNightEvent = event
     Remotes.CurrentNightEvent.Value = event.Name
 
+    if event.Darkness or event.HeavyFog then
+        Lighting.FogStart = 30
+        Lighting.Ambient = BASE_AMBIENT
+        Lighting.OutdoorAmbient = BASE_OUTDOOR_AMBIENT
+    end
     if event.Darkness then
         Lighting.Ambient = Color3.fromRGB(8, 9, 12)
         Lighting.OutdoorAmbient = Color3.fromRGB(8, 9, 12)

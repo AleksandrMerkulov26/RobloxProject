@@ -162,7 +162,7 @@ local function build(facility: Folder, vaultDoor: Part)
     part("DockHeader",V(62,2,3),V(0,19,-104),steel)
     part("DockRim",V(61,.5,.3),V(0,19.5,-105.55),yellow,metal,true)
     lamp(V(0,13,-104),18,warm,32,1.55)
-    lamp(V(0,13,-128),60,cold,36,1.4)
+    lamp(V(0,13,-128),60,cold,40,1.85)
     lamp(V(21,15,-79),60,aqua,36,1.35)
 
     -- E-01. Both upper doorways meet the landings flush at y=12.5.
@@ -191,7 +191,7 @@ local function build(facility: Folder, vaultDoor: Part)
     prop("Desk",desk,V(-65,0,-72))
     prop("Locker",locker,V(-70,12.5,-74.7))
     prop("Storage",cargo,V(-53,0,-72))
-    lamp(V(-60,7,-65),11.5,warm,21,1.5)
+    lamp(V(-60,7,-65),11.5,warm,23,1.75)
     stairs(V(-100,0,-65),V(-76,12.5,-65),14)
     stairs(V(70,0,-65),V(46,12.5,-65),14)
     part("CatwalkDeck",V(92,1,8),V(0,12,-65),steel,tread)
@@ -244,7 +244,7 @@ local function build(facility: Folder, vaultDoor: Part)
     for _,x in {-86,-32,22,76} do
         lamp(V(x,49,-18),60,if x<0 then cold else warm,40,1.8)
     end
-    lamp(V(-61,20,-64),25,cold,23,1.25)
+    lamp(V(-61,20,-64),25,cold,27,1.55)
 
     -- Distinct through-rooms with two open routes, a raised traversable
     -- roof and a clear interior lane. Each receives site-specific equipment.
