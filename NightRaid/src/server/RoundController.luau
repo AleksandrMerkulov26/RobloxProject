@@ -353,6 +353,7 @@ function RoundController.StartGameLoop()
                     if player.Character then
                         if selectedMap.Id == "Warehouse" then
                             local start = Vector3.new(math.random(-6, 6), 3, -135)
+                            player.Character:SetAttribute("WarehouseEntry",true)
                             player.Character:PivotTo(CFrame.lookAt(start, Vector3.new(0, 3, -95)))
                         else
                             player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
