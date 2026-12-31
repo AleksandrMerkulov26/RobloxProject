@@ -198,6 +198,11 @@ local function ApplyNightEvent(event: any)
         Lighting.FogStart = 10
         Lighting.FogEnd = 65
         Lighting.FogColor = Color3.fromRGB(25, 25, 30)
+        if currentMapConfig.Id=="Warehouse" then
+            Lighting.Ambient=Color3.fromRGB(53,59,68)
+            Lighting.OutdoorAmbient=Color3.fromRGB(47,54,63)
+            Lighting.FogColor=Color3.fromRGB(48,56,68)
+        end
     end
 
     for player in raidParticipants do

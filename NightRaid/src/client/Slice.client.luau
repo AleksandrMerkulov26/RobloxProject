@@ -25,11 +25,13 @@ end
 
 -- Palette, signed positions in 1/256 stud units and indexed, flat-shaded triangles.
 local truckKey = "Warehouse_Truck_A"
-local function makeAtlas()
-    local size = Vector2.new(1024,1024)
-    local compressed = Encoding:Base64Decode(buffer.fromstring(require(script.Parent.TruckAtlas)))
+local depot=require(script.Parent.Env95)
+local sharedAtlas
+local function makeAtlas(isDepot)
+    local size = if isDepot then Vector2.new(512,512) else Vector2.new(1024,1024)
+    local compressed = Encoding:Base64Decode(buffer.fromstring(require(if isDepot then script.Parent.EnvAtlas95 else script.Parent.TruckAtlas)))
     local pixels = Encoding:DecompressBuffer(compressed,Enum.CompressionAlgorithm.Zstd)
-    assert(buffer.len(pixels)==4194304,"Invalid truck atlas size")
+    assert(buffer.len(pixels)==size.X*size.Y*4,"Invalid truck atlas size")
     local img = assert(AssetService:CreateEditableImage({Size=size}),"image budget exhausted")
     img:WritePixelsBuffer(Vector2.zero,size,pixels)
     return img
@@ -37,6 +39,9 @@ end
 
 local function decode(name, entry, mesh)
     local data = Encoding:Base64Decode(buffer.fromstring(entry[2]))
+    if depot[name] then
+        data=Encoding:DecompressBuffer(data,Enum.CompressionAlgorithm.Zstd)
+    end
     local vertices, faces, palette = buffer.readu16(data,0), buffer.readu16(data,2), buffer.readu8(data,4)
     local colors, points, normals = {}, {}, {}
     local cursor = 5
@@ -56,7 +61,7 @@ local function decode(name, entry, mesh)
         cursor += 6
     end
     local uvCursor = cursor + faces*10
-    local atlas
+    local atlas=if depot[name] then sharedAtlas else nil
     if name==truckKey then
         local ok,result = pcall(makeAtlas)
         if ok then
@@ -112,7 +117,12 @@ local function decode(name, entry, mesh)
     template.CastShadow = name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
     template.Name = name
     template.Color = rgb(171,174,183)
-    if name==truckKey then
+    if depot[name] then
+        template.Color=rgb(202,207,218)
+        if atlas then
+            template.TextureContent=Content.fromObject(atlas)
+        end
+    elseif name==truckKey then
         template.Color=Color3.new(1,1,1)
         if atlas then
             template.TextureContent=Content.fromObject(atlas)
@@ -248,6 +258,17 @@ local function warehouse(folder)
     grade.Saturation=-.08
     local lighting=game:GetService("Lighting")
     grade.Parent=lighting
+    local defaultExposure=lighting.ExposureCompensation
+    local exposure=RunService.Heartbeat:Connect(function(dt)
+        local camera=workspace.CurrentCamera
+        if not camera then return end
+        local p=camera.CFrame.Position
+        local receiving=math.clamp((-p.Z-72)/23,0,1)*math.clamp((54-math.abs(p.X))/18,0,1)
+        local shelves=math.clamp((51-math.abs(p.Z))/16,0,1)*math.clamp((45-math.abs(p.X+10))/16,0,1)
+        local target=defaultExposure-.83*math.max(receiving,shelves)
+        if lighting.FogEnd<=110 then target=defaultExposure end
+        lighting.ExposureCompensation+=(target-lighting.ExposureCompensation)*(1-math.exp(-dt*3))
+    end)
     local function strip(pos,size,col,power,range)
         local fixture = panel(folder,"BayLight",size,CF(pos),dim(col,.58),neon)
         local light=illuminate(fixture,pos,col,power,range)
@@ -267,7 +288,7 @@ local function warehouse(folder)
     for _,z in {-54,-32,-12,3} do
         place(folder,"Warehouse_Truss_A",CF(-10,22,z))
         for _,x in {-16,-4} do
-            strip(V(x,21.5,z),V(6.6,.18,1.57),ice,1.08,36)
+            strip(V(x,21.5,z),V(6.6,.18,1.57),ice,.38,34)
         end
     end
     place(folder,"Warehouse_Treads_A",CF(-10,0,0))
@@ -278,11 +299,16 @@ local function warehouse(folder)
         local scale = V(shelf.Size.X/8, shelf.Size.Y/18, shelf.Size.Z/36)
         for bay=-1,1 do
             local origin = CF(x,floor,shelf.Pos.Z + bay*shelf.Size.Z/3)
-            local rack = place(folder,if x<0 then "Warehouse_Rack_Orange" else "Warehouse_Rack_Blue",origin)
+            local variant=if shelf.Size.Y==18 then "RackTall" elseif shelf.Size.Y==15 then "RackMedium" elseif bay==1 then "RackWorn" else "RackLow"
+            local rack = place(folder,variant,origin)
+            if not rack then
+                rack=place(folder,if x<0 then "Warehouse_Rack_Orange" else "Warehouse_Rack_Blue",origin)
+            end
             if rack then
                 local center = origin:PointToObjectSpace(rack.Position)
-                rack.Size *= scale
-                rack.CFrame = origin * CF(center * scale)
+                local fit=if rack.Name==variant then V(1,1,1) else scale
+                rack.Size *= fit
+                rack.CFrame = origin * CF(center * fit)
             end
         end
         local side = x + (if x<0 then 1 else -1)*(shelf.Size.X/2+.3)
@@ -292,16 +318,46 @@ local function warehouse(folder)
             place(folder,"Shared_Cage_A",CF(pos))
         end
     end
+    strip(V(-86,8,105),V(3,.18,1),rgb(188,220,179),1.2,24)
+    strip(V(34,9,119),V(4,.18,1),ice,1.3,30)
+    strip(V(-34,9,119),V(4,.18,1),ice,1.3,30)
+    for _,side in {-1,1} do
+        local rack=place(folder,if side==1 then "RackEmpty" else "RackPartial",CF(39*side,0,113))
+        if rack then
+            local factor=15/(if side==1 then 15 else 18)
+            rack.Size*=V(1,factor,1)
+            rack.CFrame=CF(39*side,rack.Position.Y*factor,113)
+        end
+    end
+    for _,x in {-40,-30,-20,-10,0,10,20,30,40} do
+        place(folder,"Rail",CF(x,12.5,-69))
+    end
+    for _,ends in {{V(-100,0,-65),V(-76,0,-65)},{V(70,0,-65),V(46,0,-65)}} do
+        place(folder,"Stairs",CFrame.lookAt(ends[1],ends[2])*CF(0,-.55,-.84))
+    end
     local function dress(o)
         if not o:IsA("BasePart") then return end
         local v = o.Position
-        if o.Name=="CardboardBox" then
+        if (o.Name=="DispatchPost" or o.Name=="DispatchShelf") and library.RackEmpty and library.RackPartial then
+            o.LocalTransparencyModifier=1
+        elseif o.Name=="CardboardBox" then
             local alt=(math.floor(v.Z/12)+math.floor(v.Y/6)+math.sign(v.X+1))%3==0
-            local freight=place(o,if alt then "Warehouse_Freight_B" else "Warehouse_Freight_A",o.CFrame*CF(0,-1,0))
+            local variants={"BoxSmall","BoxMedium","BoxLarge","Wrapped","Case","Crate","Reinforced"}
+            local kind=variants[1+math.floor(v.Z+v.Y*2+v.X)%#variants]
+            local freight=place(o,kind,o.CFrame)
+            if freight then
+                freight.Size=o.Size*V(.98,.99,.97)
+                freight.CFrame=o.CFrame
+            else
+                freight=place(o,if alt then "Warehouse_Freight_B" else "Warehouse_Freight_A",o.CFrame*CF(0,-1,0))
+            end
             if freight then
                 o.LocalTransparencyModifier = 1
             end
         elseif o.Name=="ShelfPlank" or o.Name=="ShelfPost" then
+            if library.RackTall and library.RackMedium and library.RackLow and library.RackWorn then
+                o.LocalTransparencyModifier=1
+            end
             o.Material=Enum.Material.Metal
             o.Color=if v.X<0 then rgb(113,64,43) else rgb(44,68,93)
         elseif o.Name=="LampPart" and v.X==0 and v.Z==0 then
@@ -309,7 +365,7 @@ local function warehouse(folder)
             if source then
                 local function update()
                     local emergency=source.Color==rgb(255,30,30)
-                    grade.Brightness=if source.Enabled then .035 else 0
+                    grade.Brightness=if source.Enabled then .018 else 0
                     for _,entry in lights do
                         local light=entry[1]
                         light.Color=if emergency then source.Color else entry[2]
@@ -411,10 +467,18 @@ local function warehouse(folder)
         if hazardLink then
             hazardLink:Disconnect()
         end
+        exposure:Disconnect()
+        lighting.ExposureCompensation=defaultExposure
         grade:Destroy()
     end)
     for _, current in workspace:GetChildren() do
         if current.Name == "GuardNPC" then task.spawn(patrol,current) end
+    end
+    local sectors=folder:FindFirstChild("Sectors")
+    if sectors then
+        for _,part in sectors:GetChildren() do
+            dress(part)
+        end
     end
     for _,o in folder:GetChildren() do
         dress(o)
@@ -538,7 +602,11 @@ end
 local function prop(proxy)
     local key=proxy:GetAttribute("Mesh")
     if not key or not proxy:IsA("BasePart") or not proxy:IsDescendantOf(workspace) then return end
-    local shell=place(proxy,key,proxy.CFrame)
+    local upgrade=key:match("^Warehouse_(%w+)_A$")
+    if upgrade=="Storage" then
+        upgrade=if proxy.Position.X < -80 then "Wrapped" elseif proxy.Position.Z>90 then "Reinforced" else "Crate"
+    end
+    local shell=place(proxy,if library[upgrade] then upgrade else key,proxy.CFrame)
     if not shell then
         if proxy.Transparency==1 and proxy.CanCollide then
             proxy.Transparency=.15
@@ -608,6 +676,16 @@ for name,entry in geometry do
             loadTemplate(name,entry)
         end
     end
+end
+local okAtlas,resultAtlas=pcall(makeAtlas,true)
+if okAtlas then
+    sharedAtlas=resultAtlas
+else
+    warn("NightRaid: depot vertex fallback",resultAtlas)
+end
+script:SetAttribute("DepotTextured",okAtlas)
+for name,entry in depot do
+    loadTemplate(name,entry)
 end
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))

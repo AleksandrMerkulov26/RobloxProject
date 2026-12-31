@@ -7,6 +7,7 @@ local layout = luau.load(fs.readFile("src/server/WarehouseLayout.luau"), {
     injectGlobals = true,
 })()
 local geometry = require("../src/client/SliceGeometry")
+local depot = require("../src/client/Env95")
 local scene = rb.Instance.new("Folder")
 local door = rb.Instance.new("Part")
 door.Name = "VaultDoor"
@@ -28,7 +29,7 @@ for _,o in scene:GetDescendants() do
     end
     if o:HasTag("NRProp") then
         local key = o:GetAttribute("Mesh")
-        assert(geometry[key], tostring(key))
+        assert(geometry[key] or depot[key:match("^Warehouse_(%w+)_A$")], tostring(key))
         assert(not o.CanCollide or o.Transparency < 1, "Invisible obstacle: "..key)
         models += 1
     end

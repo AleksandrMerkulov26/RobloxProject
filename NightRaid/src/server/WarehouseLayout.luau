@@ -158,12 +158,12 @@ local function build(facility: Folder, vaultDoor: Part)
         end
         prop("Pylon",post,V(side*30,0,-104))
         -- The truck roof sits just three studs below the left pendant.
-        local power = if side < 0 then 0.55 else 2.4
+        local power = if side < 0 then 0.18 else 1.75
         lamp(V(side*17,13,-113),60,if side==1 then warm else cold,35,power)
     end
     part("DockHeader",V(62,2,3),V(0,19,-104),steel)
     part("DockRim",V(61,.5,.3),V(0,19.5,-105.55),yellow,metal,true)
-    lamp(V(0,13,-104),18,warm,32,1.55)
+    lamp(V(0,13,-104),18,warm,29,1.15)
     lamp(V(0,13,-128),60,cold,40,1.85)
     lamp(V(21,15,-79),60,aqua,36,1.35)
 
@@ -331,6 +331,37 @@ local function build(facility: Folder, vaultDoor: Part)
     end
     part("ExitHeader",V(36,2,2),V(0,19,83),steel)
     sign("H-02     /     EVAC     /     D-03",V(0,17.7,81.85),0,aqua,30,3.25)
+    -- Dispatch staging. Leave the approaches to the pad clear, even without meshes.
+    for _,side in {-1,1} do
+        local x=side*39
+        for _,z in {107,119} do
+            for _,dx in {-3.6,3.6} do
+                part("DispatchPost",V(.8,15,.8),V(x+dx,7.5,z),steel)
+            end
+        end
+        for j=1,3 do
+            part("DispatchShelf",V(8,.35,12),V(x,j*5,113),steel)
+        end
+        prop("Barrier",V(7,2.25,1),V(x,0,103))
+        prop("Gate",V(18,13,1),V(side*30,0,149.4),180,true)
+        prop("Gate",V(18,13,1),V(side*18,0,-149.4),0,true)
+        prop("Drum",V(2,3,2),V(side*31,0,96))
+        prop("PalletWood",V(4,.55,3),V(side*25,0,101))
+        for j=0,4 do
+            local lane=part("SortLine",V(.28,.03,5),V(side*10,.025,90+j*9),aqua,metal,true)
+            lane.CFrame*=CFrame.Angles(0,side*.12,0)
+        end
+    end
+    sign("OUTBOUND   /   02",V(30,15,149.1),0,warm,18,3)
+    sign("OUTBOUND   /   01",V(-30,15,149.1),0,warm,18,3)
+    sign("SORT   /   B-04",V(0,15,82),0,aqua,14,2)
+    prop("Cart",V(4,3.6,3),V(83,0,48))
+    prop("PalletPlastic",V(4,.55,3),V(-112,0,5))
+    for j=0,2 do
+        prop("Duct",V(12,5,2),V(-114+j*12,12,2),0,true)
+        prop("Cable",V(12,4,2),V(86+j*12,11,45),0,true)
+        prop("Cable",V(12,4,2),V(-87+j*12,13,106),0,true)
+    end
     sectors.Parent=facility
 end
 
