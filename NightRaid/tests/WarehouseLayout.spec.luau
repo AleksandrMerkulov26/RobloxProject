@@ -72,3 +72,28 @@ for i,point in patrol do
     end
 end
 assert(upper and rampCrossings == 2, "Expected office patrol via two different landings")
+
+-- Route decisions only. Engine pathfinding and locomotion require a Studio run.
+local route = luau.load(fs.readFile("src/server/WarehouseRoute.luau"), {
+    environment = rb, injectGlobals = true,
+})()
+local V=rb.Vector3.new
+local cases={
+    {V(-114,3,-80),V(-61,15,-65),V(-103,3,-65),false},
+    {V(84,3,-70),V(32,15,-65),V(73,3,-65),false},
+    {V(-102,3,-65),V(0,15,-65),V(-73,15.5,-65),true},
+    {V(72,3,-65),V(0,15,-65),V(43,15.5,-65),true},
+    {V(-88,9,-65),V(-57,15,-65),V(-73,15.5,-65),true},
+    {V(58,9,-65),V(65,3,-82),V(73,3,-65),true},
+    {V(-74,15,-65),V(-130,3,-78),V(-103,3,-65),true},
+    {V(42,15,-65),V(74,3,-65),V(73,3,-65),true},
+    {V(17,15,-64),V(80,39,-18),V(17,39,-19),true},
+    {V(17,39,-19),V(0,3,-100),V(17,15.5,-64),true},
+    {V(17,3,-64),V(55,39,-18),V(73,3,-65),false},
+    {V(19,15,-65),V(-60,15,-65),V(-60,15,-65),false},
+}
+for i,row in cases do
+    local nextPoint,direct=route(row[1],row[2])
+    assert(nextPoint==row[3] and direct==row[4], "route decision "..i.." got "..tostring(nextPoint))
+end
+print("Warehouse: 12 route decisions passed (no physics)")

@@ -1,4 +1,5 @@
 --!strict
+local warehouseRoute = require(script.Parent:WaitForChild("WarehouseRoute"))
 local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -446,17 +447,23 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
 
     local facility = workspace:FindFirstChild("HeistFacility")
     local warehouse = facility ~= nil and facility:HasTag("WarehouseSlice")
+    local samplePosition = root.Position
+    local lastProgress = os.clock()
     local function NavigateTo(dest: Vector3)
+        local now = os.clock()
+        local stalled = warehouse and now-lastProgress > 1.15
+        if (root.Position-samplePosition).Magnitude > 1.25 then
+            samplePosition = root.Position
+            lastProgress = now
+            stalled = false
+        end
+        local onFlight = false
+        if warehouse then
+            dest,onFlight = warehouseRoute(root.Position,dest)
+        end
         local offset = dest - root.Position
-        -- A clear sightline across a railing is not a walkable path.
         local stairs = warehouse and (math.abs(offset.Y) > 3 or root.Position.Y > 7)
-        -- The two straight E-01 ramps have clear centerlines between these landings.
-        local x = root.Position.X
-        local onFlight = warehouse and currentState == "Patrol" and dest.Z == -65
-            and math.abs(root.Position.Z + 65) <= 2.5
-            and ((dest.X == -72 and x >= -107 and x <= -76 and math.abs(root.Position.Y - (2.5 + math.clamp((x+100)/24,0,1)*12.5)) < 2)
-                or (dest.X == 74 and x >= 39 and x <= 73 and math.abs(root.Position.Y - (2.5 + math.clamp((70-x)/24,0,1)*12.5)) < 2))
-        if onFlight or (offset.Magnitude <= 6 and math.abs(offset.Y) <= 3) then
+        if not stalled and (onFlight or (offset.Magnitude <= 6 and math.abs(offset.Y) <= 3)) then
             cachedPathTarget = nil
             cachedPathWaypoints = {}
             humanoid:MoveTo(dest)
@@ -468,26 +475,26 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local hit = workspace:Raycast(root.Position, offset, rayParams)
 
-        if not stairs and (not hit or (hit.Position - dest).Magnitude <= 4) then
+        if not stalled and not stairs and (not hit or (hit.Position - dest).Magnitude <= 4) then
             humanoid:MoveTo(dest)
             cachedPathTarget = nil
             cachedPathWaypoints = {}
         else
-            local now = os.clock()
             local elapsedSinceCompute = now - lastPathComputeTime
             local targetMoved = not cachedPathTarget or (cachedPathTarget - dest).Magnitude > 6
-            if not cachedPathTarget or (currentState == "Patrol" and targetMoved) or (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
+            if not cachedPathTarget or ((targetMoved or stalled or #cachedPathWaypoints == 0) and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2
                 local path = PathfindingService:CreatePath({ AgentRadius = if warehouse then 2 else 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
                 local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
-                if not model.Parent or not root.Parent then return end
+                if not model.Parent or not root.Parent then path:Destroy() return end
                 if success and path.Status == Enum.PathStatus.Success then
                     cachedPathWaypoints = path:GetWaypoints()
                 else
                     cachedPathWaypoints = {}
                 end
+                path:Destroy()
             end
 
             if #cachedPathWaypoints >= currentPathWaypointIndex then
