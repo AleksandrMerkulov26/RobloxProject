@@ -24,6 +24,17 @@ local function decorative(p)
 end
 
 -- Palette, signed positions in 1/256 stud units and indexed, flat-shaded triangles.
+local truckKey = "Warehouse_Truck_A"
+local function makeAtlas()
+    local size = Vector2.new(1024,1024)
+    local compressed = Encoding:Base64Decode(buffer.fromstring(require(script.Parent.TruckAtlas)))
+    local pixels = Encoding:DecompressBuffer(compressed,Enum.CompressionAlgorithm.Zstd)
+    assert(buffer.len(pixels)==4194304)
+    local img = assert(AssetService:CreateEditableImage({Size=size}),"image budget exhausted")
+    img:WritePixelsBuffer(Vector2.zero,size,pixels)
+    return img
+end
+
 local function decode(name, entry, mesh)
     local data = Encoding:Base64Decode(buffer.fromstring(entry[2]))
     local vertices, faces, palette = buffer.readu16(data,0), buffer.readu16(data,2), buffer.readu8(data,4)
@@ -44,6 +55,25 @@ local function decode(name, entry, mesh)
         low, high = low:Min(pos), high:Max(pos)
         cursor += 6
     end
+    local uvCursor = cursor + faces*10
+    local atlas
+    if name==truckKey then
+        local ok,result = pcall(makeAtlas)
+        if ok then
+            atlas=result
+        else
+            warn("NightRaid: using truck vertex colors",result)
+        end
+    end
+    local uvIds = {}
+    local function readUV()
+        local key = buffer.readu32(data,uvCursor)
+        uvCursor += 4
+        if not uvIds[key] then
+            uvIds[key] = mesh:AddUV(Vector2.new(key%65536,math.floor(key/65536))/65535)
+        end
+        return uvIds[key]
+    end
     for i = 1, faces do
         local a = points[buffer.readu16(data,cursor)]
         local b = points[buffer.readu16(data,cursor+2)]
@@ -60,7 +90,11 @@ local function decode(name, entry, mesh)
             local id = normals[axis] or mesh:AddNormal(axis)
             normals[axis] = id
             mesh:SetFaceNormals(face,{id,id,id})
-            mesh:SetFaceColors(face,shades)
+            if atlas then
+                mesh:SetFaceUVs(face,{readUV(),readUV(),readUV()})
+            else
+                mesh:SetFaceColors(face,shades)
+            end
         end
         if i%1500 == 0 then
             RunService.Heartbeat:Wait()
@@ -78,8 +112,15 @@ local function decode(name, entry, mesh)
     template.CastShadow = name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
     template.Name = name
     template.Color = rgb(171,174,183)
+    if name==truckKey then
+        template.Color=Color3.new(1,1,1)
+        if atlas then
+            template.TextureContent=Content.fromObject(atlas)
+        end
+        script:SetAttribute("TruckMode",if atlas then "EditableImage" else "VertexColor")
+    end
     template.Material = Enum.Material[entry[1]]
-    library[name] = {template,CF(center),content}
+    library[name] = {template,CF(center),content,atlas}
 end
 
 local function place(parent,name,origin)
@@ -490,7 +531,18 @@ end
 script:SetAttribute("WorkshopMs",math.round((os.clock()-started)*1000))
 for name,entry in geometry do
     if not name:match("^Workshop_") then
-        loadTemplate(name,entry)
+        if name==truckKey then
+            local source = game:GetService("ReplicatedStorage"):FindFirstChild(truckKey)
+            if source and source:IsA("MeshPart") then
+                library[name]={decorative(source:Clone()),CF()}
+                script:SetAttribute("TruckMode","Static")
+                count+=1
+            else
+                loadTemplate(name,require(script.Parent.Truck94))
+            end
+        else
+            loadTemplate(name,entry)
+        end
     end
 end
 script:SetAttribute("Templates",count)

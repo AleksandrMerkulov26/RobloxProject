@@ -1,0 +1,19 @@
+{
+  "colors": {
+    "paint": "FC7017",
+    "van": "E5E5EC",
+    "trim": "363C50",
+    "steel": "A4ABBC",
+    "black": "151C2B",
+    "rubber": "242432",
+    "glass": "196598",
+    "lamp": "FFF5D9",
+    "amber": "FFB21B",
+    "red": "DC2537",
+    "logo": "192B49",
+    "rim": "CAD0DA"
+  },
+  "triangles": 4632,
+  "pixelsPerStud": 12,
+  "charts": 2094
+}
