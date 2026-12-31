@@ -138,3 +138,28 @@ for _,point in routes[1] do assert(point.X >= 4 and point.X <= 8) end
 for _,point in routes[2] do assert(point.X >= 10 and point.X <= 13) end
 assert(#routes[1] == 8 and #routes[2] == 4)
 print("Warehouse: upper and ground patrol loops passed")
+
+-- Shared kit inventory and collision envelopes used by the client shell.
+local kitCount=0
+for key,entry in depot do
+    assert(type(entry[2])=="string" and #entry[2]>100, key)
+    kitCount+=1
+end
+assert(kitCount==31,"Unexpected depot inventory")
+for _,id in {"RackLow","RackMedium","RackTall","RackPartial","RackEmpty","RackWorn","Gate","Jack","Canister"} do
+    assert(depot[id],id)
+end
+local posts,shelves=0,0
+for _,o in scene:GetDescendants() do
+    if o.Name=="DispatchPost" then posts+=1 end
+    if o.Name=="DispatchShelf" then shelves+=1 end
+    if o:IsA("BasePart") and o.CanCollide and o~=door then
+        local valid,pos=pcall(function() return o.CFrame.Position end)
+        if not valid then pos=o.Position end
+        if pos.Z>88 and pos.Z<140 then
+            assert(math.abs(pos.X)>11 or pos.Y>10,"Blocked dispatch centerline: "..o.Name)
+        end
+    end
+end
+assert(posts==8 and shelves==6,"Both outbound frames require real supports")
+print("Depot: 31 sources, two dispatch frames and open centerline passed")

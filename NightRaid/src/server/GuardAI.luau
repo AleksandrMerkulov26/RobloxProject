@@ -444,6 +444,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
 
     local facility = workspace:FindFirstChild("HeistFacility")
     local warehouse = facility ~= nil and facility:HasTag("WarehouseSlice")
+    local investigateUntil = 0
     local samplePosition = root.Position
     local lastProgress = os.clock()
     local function NavigateTo(dest: Vector3)
@@ -636,6 +637,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     currentState = "Investigate"
                     investigateTarget = currentSuspiciousNoise.Position
                     heardNoise = currentSuspiciousNoise
+                    investigateUntil = os.clock()+15
                 end
 
                 if currentState == "Search" and lastKnownPlayerPosition then
@@ -667,7 +669,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     light.Color = isAlerted and Color3.fromRGB(255, 70, 20) or Color3.fromRGB(255, 220, 30)
                     humanoid.WalkSpeed = awareness.InvestigateSpeed
                     NavigateTo(investigateTarget)
-                    if (root.Position - investigateTarget).Magnitude <= 8 then
+                    if (root.Position - investigateTarget).Magnitude <= 8 or (warehouse and os.clock() >= investigateUntil) then
                         task.wait(0.8)
                         currentState = "Patrol"
                         investigateTarget = nil
@@ -681,7 +683,10 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     local dest = waypoints[currentWaypointIndex]
                     NavigateTo(dest)
                     local tolerance = if warehouse and dest.Z == -65 then 3 else 7
-                    if (root.Position - dest).Magnitude <= tolerance then
+                    -- A blocked aisle must not pin the patrol to one unreachable checkpoint.
+                    if (root.Position - dest).Magnitude <= tolerance or (warehouse and os.clock()-lastProgress>6) then
+                        lastProgress=os.clock()
+                        cachedPathTarget=nil
                         currentWaypointIndex = (currentWaypointIndex % #waypoints) + 1
                         task.wait(0.5)
                     end
