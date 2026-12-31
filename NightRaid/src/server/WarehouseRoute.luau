@@ -20,8 +20,11 @@ return function(pos: Vector3, goal: Vector3): (Vector3, boolean)
         end
         flight = if cost(west)<cost(east) then west else east
         if math.abs(pos.Z+65)<3 then
-            if pos.X < -72 then flight=west end
-            if pos.X > 42 then flight=east end
+            if pos.X < -72 then
+                flight=west
+            elseif pos.X > 42 then
+                flight=east
+            end
         end
     else
         return goal,false

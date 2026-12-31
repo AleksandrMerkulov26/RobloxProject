@@ -488,7 +488,10 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 currentPathWaypointIndex = 2
                 local path = PathfindingService:CreatePath({ AgentRadius = if warehouse then 2 else 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
                 local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
-                if not model.Parent or not root.Parent then path:Destroy() return end
+                if not model.Parent or not root.Parent then
+                    path:Destroy()
+                    return
+                end
                 if success and path.Status == Enum.PathStatus.Success then
                     cachedPathWaypoints = path:GetWaypoints()
                 else
