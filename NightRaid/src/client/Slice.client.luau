@@ -29,7 +29,7 @@ local function makeAtlas()
     local size = Vector2.new(1024,1024)
     local compressed = Encoding:Base64Decode(buffer.fromstring(require(script.Parent.TruckAtlas)))
     local pixels = Encoding:DecompressBuffer(compressed,Enum.CompressionAlgorithm.Zstd)
-    assert(buffer.len(pixels)==4194304)
+    assert(buffer.len(pixels)==4194304,"Invalid truck atlas size")
     local img = assert(AssetService:CreateEditableImage({Size=size}),"image budget exhausted")
     img:WritePixelsBuffer(Vector2.zero,size,pixels)
     return img

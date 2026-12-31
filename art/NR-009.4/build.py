@@ -76,7 +76,7 @@ for s in [-1,1]:
         side(3.97,-7.66,z,.66,.17,.14,'trim')
     side(4.21,-7.66,6.43,.54,.67,1.88,'black',.1)
     side(4.21,-7.31,6.43,.4,.06,1.55,'steel')
-    for y,z,d,h in [(-6.9,4.08,.12,.8),(-6.36,4.08,.12,.8),(-6.63,4.48,.66,.12),(-6.63,3.68,.66,.12),(-5.89,4.48,.63,.12)]:
+    for y,z,d,h in [(-6.9,4.08,.12,.68),(-6.36,4.08,.12,.68),(-6.63,4.48,.66,.12),(-6.63,3.68,.66,.12),(-5.89,4.48,.63,.12)]:
         side(3.765,y if s==1 else -12.45-y,z,.07,d,h,'lamp')
     bar(X(3.78),(-5.6 if s==1 else -6.85,4.48),(-5.99 if s==1 else -6.46,3.64),.106,'lamp')
     for x,y,z,w,h,c in [(2.9,-10.68,3.43,1.27,1.26,'trim'),(2.71,-10.81,3.39,.7,.81,'lamp'),(3.28,-10.81,3.63,.32,.41,'amber'),(3.28,-10.81,3.14,.32,.42,'amber'),(2.79,-11.025,1.91,1.16,.65,'black'),(2.79,-11.04,1.91,.86,.37,'lamp')]:
@@ -195,7 +195,7 @@ packed=subprocess.run([sys.argv[sys.argv.index('--')+1],'-c',
     'import sys;from compression import zstd;d=sys.stdin.buffer.read();p=zstd.compress(d,level=17);assert zstd.decompress(p)==d;sys.stdout.buffer.write(p)'],
     input=rgba[::-1].tobytes(),capture_output=True,check=True).stdout
 print('ZSTD',len(packed))
-(out.parents[1]/'NightRaid/src/client/TruckAtlas.luau').write_text('return "'+base64.b64encode(packed).decode()+'"\\n')
+(out.parents[1]/'NightRaid/src/client/TruckAtlas.luau').write_text('return "'+base64.b64encode(packed).decode()+'"\n')
 image('UV',guide)
 tex=image('Color',atlas)
 # Portable client stream. Blender (x,y,z) -> Roblox (x,z,-y).
