@@ -391,7 +391,8 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     local bb = Instance.new("BillboardGui")
     bb.Size = UDim2.new(0, 140, 0, 30)
     bb.StudsOffset = Vector3.new(0, 3.2, 0)
-    bb.AlwaysOnTop = true
+    bb.AlwaysOnTop = false
+    bb.MaxDistance = 48
     bb.Parent = head
 
     local statusLabel = Instance.new("TextLabel")
@@ -482,6 +483,9 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2
+                if game:GetService("RunService"):IsStudio() then
+                    model:SetAttribute("PathRequests",(model:GetAttribute("PathRequests") or 0)+1)
+                end
                 local path = PathfindingService:CreatePath({ AgentRadius = if warehouse then 2 else 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
                 local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
                 if not model.Parent or not root.Parent then
@@ -602,7 +606,12 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 local targetRoot = targetChar:FindFirstChild("HumanoidRootPart") :: BasePart?
                 if targetRoot then
                     NavigateTo(targetRoot.Position)
-                    if (targetRoot.Position - root.Position).Magnitude <= 5 then
+                    -- ComputeAsync may yield while a door closes or the target changes floor.
+                    local delta=targetRoot.Position-root.Position
+                    local sight=RaycastParams.new()
+                    sight.FilterDescendantsInstances={model,targetChar,smokesContainer}
+                    if targetRoot.Parent==targetChar and model.Parent and delta.Magnitude<=5
+                        and not stun.active(model,os.clock()) and not workspace:Raycast(root.Position,delta,sight) then
                         local targetHumanoid = targetChar:FindFirstChildOfClass("Humanoid")
                         if targetHumanoid then
                             if applyPlayerDamageFn then

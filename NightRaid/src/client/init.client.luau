@@ -859,6 +859,11 @@ local function CreateMainUI()
     summaryModal.BackgroundColor3 = Color3.fromRGB(18, 22, 28)
     summaryModal.Visible = false
     summaryModal.ZIndex = 70
+    currentPhaseValue.Changed:Connect(function(phase)
+        if phase=="LootPhase" then
+            summaryModal.Visible=false
+        end
+    end)
     Instance.new("UICorner", summaryModal).CornerRadius = UDim.new(0, 12)
 
     local summaryTitle = Instance.new("TextLabel")
