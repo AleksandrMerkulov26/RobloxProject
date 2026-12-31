@@ -54,6 +54,9 @@ jobs:
       - name: Check server lobby transitions
         working-directory: NightRaid
         run: lune run tests/RaidLobby.spec.luau
+      - name: Check Warehouse sectors and stair routes
+        working-directory: NightRaid
+        run: lune run tests/WarehouseLayout.spec.luau
       - name: Check server grapple lifecycle
         working-directory: NightRaid
         run: lune run tests/Grapple.spec.luau

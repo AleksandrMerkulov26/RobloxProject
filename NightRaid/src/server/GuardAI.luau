@@ -444,9 +444,21 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     local currentPathWaypointIndex = 2
     local cachedPathTarget: Vector3? = nil
 
+    local facility = workspace:FindFirstChild("HeistFacility")
+    local warehouse = facility ~= nil and facility:HasTag("WarehouseSlice")
     local function NavigateTo(dest: Vector3)
         local offset = dest - root.Position
-        if offset.Magnitude <= 6 then
+        -- A clear sightline across a railing is not a walkable path.
+        local stairs = warehouse and (math.abs(offset.Y) > 3 or root.Position.Y > 7)
+        -- The two straight E-01 ramps have clear centerlines between these landings.
+        local x = root.Position.X
+        local onFlight = warehouse and currentState == "Patrol" and dest.Z == -65
+            and math.abs(root.Position.Z + 65) <= 2.5
+            and ((dest.X == -72 and x >= -107 and x <= -76 and math.abs(root.Position.Y - (2.5 + math.clamp((x+100)/24,0,1)*12.5)) < 2)
+                or (dest.X == 74 and x >= 39 and x <= 73 and math.abs(root.Position.Y - (2.5 + math.clamp((70-x)/24,0,1)*12.5)) < 2))
+        if onFlight or (offset.Magnitude <= 6 and math.abs(offset.Y) <= 3) then
+            cachedPathTarget = nil
+            cachedPathWaypoints = {}
             humanoid:MoveTo(dest)
             return
         end
@@ -456,7 +468,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local hit = workspace:Raycast(root.Position, offset, rayParams)
 
-        if not hit or (hit.Position - dest).Magnitude <= 4 then
+        if not stairs and (not hit or (hit.Position - dest).Magnitude <= 4) then
             humanoid:MoveTo(dest)
             cachedPathTarget = nil
             cachedPathWaypoints = {}
@@ -464,12 +476,13 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
             local now = os.clock()
             local elapsedSinceCompute = now - lastPathComputeTime
             local targetMoved = not cachedPathTarget or (cachedPathTarget - dest).Magnitude > 6
-            if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
+            if not cachedPathTarget or (currentState == "Patrol" and targetMoved) or (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2
-                local path = PathfindingService:CreatePath({ AgentRadius = 2.5, AgentHeight = 5, AgentCanJump = false })
+                local path = PathfindingService:CreatePath({ AgentRadius = if warehouse then 2 else 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
                 local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
+                if not model.Parent or not root.Parent then return end
                 if success and path.Status == Enum.PathStatus.Success then
                     cachedPathWaypoints = path:GetWaypoints()
                 else
@@ -480,11 +493,15 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
             if #cachedPathWaypoints >= currentPathWaypointIndex then
                 local nextPoint = cachedPathWaypoints[currentPathWaypointIndex]
                 humanoid:MoveTo(nextPoint.Position)
-                if (root.Position - nextPoint.Position).Magnitude <= 4 then
+                local gap = root.Position - nextPoint.Position
+                if math.abs(gap.Y) <= 4 and Vector3.new(gap.X,0,gap.Z).Magnitude <= 2.4 then
                     currentPathWaypointIndex += 1
                 end
-            else
+            elseif not stairs or offset.Magnitude < 5 then
                 humanoid:MoveTo(dest)
+            else
+                -- Do not walk off a ledge when the navigation mesh isn't ready.
+                humanoid:MoveTo(root.Position)
             end
         end
     end
@@ -612,6 +629,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     light.Color = isAlerted and Color3.fromRGB(255, 70, 20) or Color3.fromRGB(255, 200, 20)
                     humanoid.WalkSpeed = awareness.SearchSpeed
                     local searchElapsed = os.clock() - (searchStartedAt or os.clock())
+                    local searchLimit = if warehouse and lastKnownPlayerPosition.Y > 8 then 24 else SEARCH_DURATION
                     if (root.Position - lastKnownPlayerPosition).Magnitude <= 8 then
                         if searchElapsed < SEARCH_DURATION then
                             root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, searchElapsed * math.rad(100), 0)
@@ -622,7 +640,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                         end
                     else
                         NavigateTo(lastKnownPlayerPosition)
-                        if searchElapsed >= SEARCH_DURATION then
+                        if searchElapsed >= searchLimit then
                             currentState = "Patrol"
                             lastKnownPlayerPosition = nil
                             searchStartedAt = nil
@@ -647,7 +665,8 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     humanoid.WalkSpeed = awareness.PatrolSpeed
                     local dest = waypoints[currentWaypointIndex]
                     NavigateTo(dest)
-                    if (root.Position - dest).Magnitude <= 7 then
+                    local tolerance = if warehouse and dest.Z == -65 then 3 else 7
+                    if (root.Position - dest).Magnitude <= tolerance then
                         currentWaypointIndex = (currentWaypointIndex % #waypoints) + 1
                         task.wait(0.5)
                     end

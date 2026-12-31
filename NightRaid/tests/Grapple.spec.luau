@@ -20,8 +20,13 @@ local root = {
     SetNetworkOwner = function(_, who) automatic, owner = false, who end,
     SetNetworkOwnershipAuto = function() automatic = true end,
 }
+local taserEquipped = false
 local char = {
-    FindFirstChild = function() return root end,
+    FindFirstChild = function(_, name)
+        if name == "HumanoidRootPart" then return root end
+        if name == "Taser" and taserEquipped then return {} end
+        return nil
+    end,
     FindFirstChildOfClass = function() return hum end,
 }
 root.Parent = char
@@ -74,6 +79,9 @@ local function reject(point, label)
 end
 reject(target, "no surface")
 hit = {Position = target, Distance = 100, Instance = anchor}
+taserEquipped = true
+reject(target, "equipped taser blocks grapple")
+taserEquipped = false
 reject("bad", "type")
 reject(Vector3.new(0/0, 0, 0), "nonfinite")
 reject(Vector3.new(101, 0, 0), "outside kit range")
@@ -106,6 +114,11 @@ local function begin()
     start(player, target, true)
     assert(events[#events] == true and not automatic)
 end
+begin()
+taserEquipped = true
+heartbeat()
+check(automatic and hum.AutoRotate and events[#events] == false, "equipping taser releases pull")
+taserEquipped = false
 begin()
 root.AssemblyLinearVelocity = Vector3.new(95, 10, 0)
 service.endRaidPull(player, effect)

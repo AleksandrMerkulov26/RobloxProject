@@ -39,3 +39,36 @@ for _,id in {"A-01","B-04","C-02","D-03","E-01","F-05","G-07","H-02"} do
 end
 assert(stairs >= 3 and ladders >= 3 and lights > 0)
 print("Warehouse: 8 sector signs,", models, "mesh references,", lights, "lamps,", stairs, "stairs,", ladders, "ladders")
+
+-- Check the patrol against the real second floor and both physical ramp endpoints.
+local fake = {WaitForChild = function(self) return self end}
+local maps = luau.load(fs.readFile("src/shared/MapConfigs.luau"), {
+    environment = {
+        game = {GetService = function() return fake end},
+        require = function() return {Get = function(key) return key end} end,
+        Vector3 = rb.Vector3, Color3 = rb.Color3, Enum = rb.Enum,
+    },
+})()
+local patrol = maps.Get("Warehouse").GuardWaypoints
+local upper = false
+local rampCrossings = 0
+for i,point in patrol do
+    local nextPoint = patrol[i % #patrol + 1]
+    if point.Y == 15 and point.X < -46 then upper = true end
+    if math.abs(point.Y - nextPoint.Y) > 8 then
+        local joined = false
+        for _,ramp in scene:GetDescendants() do
+            if ramp.Name ~= "StairFlight" or not ramp.CanCollide then continue end
+            local half = ramp.Size.Z / 2
+            local first = ramp.CFrame:PointToObjectSpace(point)
+            local last = ramp.CFrame:PointToObjectSpace(nextPoint)
+            if first.Z * last.Z < 0 and math.abs(first.X)<1 and math.abs(last.X)<1
+                and math.abs(math.abs(first.Z)-half)<7 and math.abs(math.abs(last.Z)-half)<7 then
+                joined = true
+            end
+        end
+        assert(joined, "Guard patrol changes floor without a matching ramp")
+        rampCrossings += 1
+    end
+end
+assert(upper and rampCrossings == 2, "Expected office patrol via two different landings")

@@ -137,7 +137,7 @@ local function update(player)
     local hand = char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hand or not root or not hum or hum.Health<=0 or not char:IsDescendantOf(workspace)
+    if not hand or char:FindFirstChild("Taser") or not root or not hum or hum.Health<=0 or not char:IsDescendantOf(workspace)
         or not player:GetAttribute("RaidParticipant") or player:GetAttribute("IsDowned")
         or player:GetAttribute("Eliminated") or (hand.Position-root.Position).Magnitude>7 then
         View.clear(player)

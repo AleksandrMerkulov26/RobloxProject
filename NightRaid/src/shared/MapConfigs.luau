@@ -198,6 +198,14 @@ mapRegistry["Warehouse"] = {
     GuardWaypoints = {
         Vector3.new(-35, 3, 40),
         Vector3.new(-32, 3, -20),
+        -- Follow the west stair through E-01, cross the mezzanine and descend east.
+        Vector3.new(-104, 3, -65),
+        Vector3.new(-72, 15, -65),
+        Vector3.new(-60, 15, -63),
+        Vector3.new(-42, 15, -65),
+        Vector3.new(17, 15, -65),
+        Vector3.new(42, 15, -65),
+        Vector3.new(74, 3, -65),
         Vector3.new(20, 3, -15),
         Vector3.new(40, 3, -15),
         Vector3.new(29, 3, 45),
