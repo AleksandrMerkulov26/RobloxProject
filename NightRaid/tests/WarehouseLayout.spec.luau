@@ -97,3 +97,28 @@ for i,row in cases do
     assert(nextPoint==row[3] and direct==row[4], "route decision "..i.." got "..tostring(nextPoint))
 end
 print("Warehouse: 12 route decisions passed (no physics)")
+
+local stun = require("../src/server/SecurityStun")
+local security = rb.Instance.new("Folder")
+local function npc(name)
+    local model = rb.Instance.new("Model")
+    model.Name = name
+    model.Parent = security
+    local part = rb.Instance.new("Part")
+    part.Parent = model
+    model.PrimaryPart = part
+    return model, part
+end
+local guard, chest = npc("GuardNPC")
+local dog, paw = npc("PatrolDog")
+local otherDog = npc("PatrolDog")
+assert(stun.apply(chest, guard, security, 10))
+assert(stun.active(guard, 11) and not stun.active(dog, 11))
+assert(not stun.apply(chest, guard, security, 14))
+assert(stun.apply(paw, guard, security, 14))
+assert(not stun.active(guard, 15) and stun.active(dog, 15))
+assert(not stun.active(otherDog, 15) and not stun.active(dog, 19))
+assert(not stun.apply(security, guard, security, 20))
+assert(stun.apply(chest, guard, security, 20))
+security:Destroy()
+print("Security: independent stun timers and expiry passed")

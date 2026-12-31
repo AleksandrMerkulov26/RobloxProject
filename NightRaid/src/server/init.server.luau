@@ -528,26 +528,7 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
     rayParams.FilterDescendantsInstances = { char :: Instance }
     local hit = workspace:Raycast(hrp.Position, direction, rayParams)
 
-    local stunnedTarget = false
-    if hit and hit.Instance then
-        local guard = workspace:FindFirstChild("GuardNPC")
-        if guard and guard.PrimaryPart and hit.Instance:IsDescendantOf(guard) then
-            stunnedTarget = true
-        else
-            local securityFolder = workspace:FindFirstChild("SecurityEntities")
-            if securityFolder then
-                for _, entity in securityFolder:GetChildren() do
-                    if entity.Name == "PatrolDog" and hit.Instance:IsDescendantOf(entity) then
-                        stunnedTarget = true
-                        break
-                    end
-                end
-            end
-        end
-    end
-
-    if stunnedTarget then
-        GuardAI.Stun(5.0)
+    if hit and GuardAI.Stun(hit.Instance) then
         local inv = LootService.GetInventory(player)
         if inv then
             Remotes.InventoryUpdated:FireClient(player, inv, { Key = "TaserStunSuccess" })

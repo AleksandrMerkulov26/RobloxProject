@@ -31,7 +31,7 @@ else
     securityContainer = folder
 end
 
-local guardStunnedUntil = 0
+local stun = require(script.Parent:WaitForChild("SecurityStun"))
 local guardAlertUntil = 0
 local currentSuspiciousNoise: { Position: Vector3, Radius: number, Timestamp: number }? = nil
 local activeGuardModel: Model? = nil
@@ -58,9 +58,8 @@ function GuardAI.RegisterNoise(position: Vector3, radius: number)
     }
 end
 
-function GuardAI.Stun(duration: number)
-    guardStunnedUntil = os.clock() + duration
-    currentSuspiciousNoise = nil
+function GuardAI.Stun(hit: Instance): boolean
+    return stun.apply(hit, activeGuardModel, securityContainer, os.clock())
 end
 
 function GuardAI.GetGuardModel(): Model?
@@ -76,7 +75,6 @@ function GuardAI.ClearAllEntities()
 
     activeGuardModel = nil
     guardAlertUntil = 0
-    guardStunnedUntil = 0
     currentSuspiciousNoise = nil
 end
 
@@ -287,7 +285,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
         while model.Parent and humanoid.Health > 0 do
             task.wait(0.2)
 
-            if os.clock() < guardStunnedUntil then
+            if stun.active(model, os.clock()) then
                 humanoid.WalkSpeed = 0
                 continue
             end
@@ -520,7 +518,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
         while model.Parent and humanoid.Health > 0 do
             task.wait(0.15)
 
-            if os.clock() < guardStunnedUntil then
+            if stun.active(model, os.clock()) then
                 statusLabel.Text = "[STUNNED]"
                 statusLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
                 light.Color = Color3.fromRGB(0, 180, 255)
