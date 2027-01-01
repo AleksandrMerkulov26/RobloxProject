@@ -65,7 +65,8 @@ return function(place,library)
                 end
             end)
         elseif part.Name=="Handle" and part.Parent and part.Parent.Name=="Taser" and library.Taser96 then
-            held[part]=true
+            -- A quick re-equip can precede the next RenderStepped cleanup.
+            held[part]=held[part] or true
         end
     end
     workspace.DescendantAdded:Connect(onPart)
@@ -79,7 +80,12 @@ return function(place,library)
             local hum=p and char:FindFirstChildOfClass("Humanoid")
             local grip=hum and hum.Health>0 and p:GetAttribute("RaidParticipant")
                 and not p:GetAttribute("IsDowned") and not p:GetAttribute("Eliminated") and palm(char,"Right")
-            if grip then
+            if not handle.Parent then
+                if mesh~=true and mesh.Parent then
+                    mesh:Destroy()
+                end
+                held[handle]=nil
+            elseif grip then
                 local base=grip*CF(.12,.22,-.38)
                 if mesh==true then
                     mesh=place(handle,"Taser96",base)
