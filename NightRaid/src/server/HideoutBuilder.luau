@@ -112,7 +112,7 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
         createPart(zone, "Seat", Vector3.new(4, 1, 2), center + Vector3.new(4, 1.2, 5), Color3.fromRGB(85, 65, 52), Enum.Material.Fabric)
     end
 
-    addLight(zone, "StationLight", accent, 2.2, 24, center + Vector3.new(0, 9, 0))
+    addLight(zone, "StationLight", accent, 0.31, 24, center + Vector3.new(0, 9, 0))
 
     local stationPrompt = Instance.new("ProximityPrompt")
     stationPrompt.Name = "StationPrompt"
@@ -146,6 +146,12 @@ local function addInterior(model: Model, origin: Vector3)
 
     local steel = Enum.Material.Metal
     for _, side in {-1, 1} do
+        trim("TunnelWall", Vector3.new(1, 14, 16), Vector3.new(side * 6.5, 9, 35), COLORS.wall, Enum.Material.Concrete)
+        trim("TunnelSlab", Vector3.new(14, 1, 16), Vector3.new(0, 9 + side * 7.5, 35), COLORS.dark, steel)
+        trim("TunnelGuide", Vector3.new(0.1, 0.16, 16), Vector3.new(side * 5.95, 4, 35), COLORS.warm, steel)
+        trim("EntryWall", Vector3.new(24, 18, 1), Vector3.new(side * 18, 11, 26.5), COLORS.wall, Enum.Material.Concrete)
+        trim("EntrySkirt", Vector3.new(24, 4, 0.2), Vector3.new(side * 18, 4, 25.9), COLORS.dark, Enum.Material.DiamondPlate)
+        trim("EntryRail", Vector3.new(24, 0.18, 0.25), Vector3.new(side * 18, 6, 25.85), COLORS.warm, steel)
         trim("WallSkirt", Vector3.new(0.22, 4, 52), Vector3.new(side * 29.88, 4, 1), COLORS.dark, Enum.Material.DiamondPlate)
         trim("SafetyRail", Vector3.new(0.32, 0.18, 52), Vector3.new(side * 29.82, 6, 1), COLORS.warm, steel)
         trim("SupplyDuct", Vector3.new(2.4, 1.25, 52), Vector3.new(side * 25, 18.1, 1), COLORS.metal, steel)
@@ -177,6 +183,11 @@ local function addInterior(model: Model, origin: Vector3)
     trim("FieldRadio", Vector3.new(1.6, 0.88, 0.7), Vector3.new(23.6, 4.51, 13.45), COLORS.metal, steel)
     trim("Tuner", Vector3.new(0.65, 0.12, 0.06), Vector3.new(23.86, 4.63, 13.08), COLORS.green, Enum.Material.Neon)
     trim("Antenna", Vector3.new(0.06, 1.1, 0.06), Vector3.new(23, 5.5, 13.5), COLORS.dark, steel)
+    trim("EntryLintel", Vector3.new(12, 4, 1), Vector3.new(0, 18, 26.5), COLORS.wall, Enum.Material.Concrete)
+    trim("Shutter", Vector3.new(12, 14, 0.3), Vector3.new(0, 9, 42.7), COLORS.metal, steel)
+    for row = 1, 13 do
+        trim("ShutterSeam", Vector3.new(12, 0.09, 0.12), Vector3.new(0, 2 + row, 42.52), COLORS.dark, steel)
+    end
     shell.Parent = model
 end
 
@@ -205,10 +216,10 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     createPart(model, "RightWall", Vector3.new(2, 18, 54), Vector3.new(x + 31, y + 11, z), COLORS.wall, Enum.Material.Concrete)
     createPart(model, "Roof", Vector3.new(64, 2, 54), Vector3.new(x, y + 21, z), COLORS.dark, Enum.Material.Metal)
 
-    addLight(model, "CeilingLight_A", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z - 12))
-    addLight(model, "CeilingLight_B", Color3.fromRGB(192, 220, 244), 3.5, 38, Vector3.new(x + 16, y + 19, z - 12))
-    addLight(model, "CeilingLight_C", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z + 13))
-    addLight(model, "CeilingLight_D", Color3.fromRGB(192, 220, 244), 3.5, 38, Vector3.new(x + 16, y + 19, z + 13))
+    addLight(model, "CeilingLight_A", COLORS.warm, 0.56, 38, Vector3.new(x - 16, y + 19, z - 12))
+    addLight(model, "CeilingLight_B", Color3.fromRGB(192, 220, 244), 0.56, 38, Vector3.new(x + 16, y + 19, z - 12))
+    addLight(model, "CeilingLight_C", COLORS.warm, 0.56, 38, Vector3.new(x - 16, y + 19, z + 13))
+    addLight(model, "CeilingLight_D", Color3.fromRGB(192, 220, 244), 0.56, 38, Vector3.new(x + 16, y + 19, z + 13))
 
     addInterior(model, plotPosition)
     local stationPrompts = {}
@@ -261,7 +272,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
         -- Подсветка постамента
         local pLight = Instance.new("PointLight")
         pLight.Range = 8
-        pLight.Brightness = 1.5
+        pLight.Brightness = 0.32
         pLight.Color = tData.Color
         pLight.Parent = model:FindFirstChild("Pedestal_" .. tData.Id)
 
