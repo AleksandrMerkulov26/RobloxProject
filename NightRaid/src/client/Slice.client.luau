@@ -30,6 +30,10 @@ local shift=require(script.Parent.Shift96)
 for name,entry in shift do
     depot[name]=entry
 end
+local den=require(script.Parent.DenGeometry)
+for name,entry in den do
+    depot[name]=entry
+end
 local sharedAtlas
 local function makeAtlas(isDepot)
     local size = if isDepot then Vector2.new(512,512) else Vector2.new(1024,1024)
@@ -118,7 +122,7 @@ local function decode(name, entry, mesh)
     local template = decorative(AssetService:CreateMeshPartAsync(content,{
         CollisionFidelity = Enum.CollisionFidelity.Box,
     }))
-    template.CastShadow = not shift[name] and name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
+    template.CastShadow = not den[name] and not shift[name] and name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
     template.Name = name
     template.Color = rgb(171,174,183)
     if depot[name] then
@@ -782,60 +786,23 @@ else
     warn("NightRaid: depot vertex fallback",resultAtlas)
 end
 script:SetAttribute("DepotTextured",okAtlas)
-for name,entry in depot do
+-- Load the player's home before the raid-only props.
+for name,entry in den do
     loadTemplate(name,entry)
+end
+for name,entry in depot do
+    if not den[name] then
+        loadTemplate(name,entry)
+    end
 end
 require(script.Parent.GrappleView).setArt(place)
 require(script.Parent.GadgetSkins)(place,library)
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
--- Attach cosmetics to the individual streamed part, never to the shared lobby.
-local function fixture(part)
-    if not part:IsA("BasePart") or part:FindFirstChild("StationArt") then return end
-    local art = Instance.new("Folder")
-    art.Name = "StationArt"
-    art.Parent = part
-    local function fit(name, size, offset)
-        local mesh = place(art,name,part.CFrame)
-        if mesh then
-            mesh.Size = size
-            mesh.CFrame = part.CFrame * offset
-        end
-        return mesh
-    end
-    local steel = rgb(48,58,74)
-    if part.Name == "LockerBank" then
-        if fit("Workshop_Locker_A",part.Size,CF()) then
-            part.LocalTransparencyModifier = 1
-        else
-            for _,x in {-1.16,1.16} do
-                panel(art,"Door",V(2.2,5.7,.08),part.CFrame*CF(x,0,1.23),steel)
-                panel(art,"Handle",V(.14,.72,.16),part.CFrame*CF(x+.74,0,1.34),rgb(191,152,229))
-            end
-        end
-    elseif part.Name == "DisplayWeapon" then
-        if fit("Launcher96",V(.75,.85,2.4),CF(.24,0,0)) then
-            part.LocalTransparencyModifier = 1
-        end
-    elseif part.Name == "WeaponRack" then
-        for _,z in {-3.35,3.35} do
-            panel(art,"RackRail",V(.22,5,.22),part.CFrame*CF(.56,0,z),rgb(208,125,44))
-        end
-    elseif part.Name == "OperatorDesk" then
-        for _,x in {-6,0,6} do
-            panel(art,"Keyboard",V(2.6,.12,.84),part.CFrame*CF(x,.56,0),steel)
-            for row = -1,1 do
-                panel(art,"Keys",V(2.28,.04,.11),part.CFrame*CF(x,.64,row*.21),rgb(112,141,148))
-            end
-            panel(art,"Support",V(.4,1,2.7),part.CFrame*CF(x,-1,0),steel)
-        end
-    elseif part.Name == "DealerCounter" then
-        fit("Case",V(2.6,1.1,1.5),CF(-2.2,2.05,0))
-        fit("BoxSmall",V(1.45,1.25,1.45),CF(2.6,2.125,0))
-        panel(art,"CounterTrim",V(8,.12,.1),part.CFrame*CF(0,1.3,1.04),rgb(218,152,68))
-    end
-end
-listen("HideoutFixture",fixture)
+local denView=require(script.Parent.DenView)
+listen("PersonalDen",function(model)
+    denView(model,game:GetService("Players").LocalPlayer.UserId,place,library,sign)
+end)
 listen("NRProp",prop)
 if count==0 then return end
 

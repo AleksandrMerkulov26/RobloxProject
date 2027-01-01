@@ -52,7 +52,7 @@ end
 local function addLabel(parent: Instance, title: string, accent: Color3, center: Vector3)
     local board = createPart(parent, "StationSign", Vector3.new(10, 2.2, 0.35), center + Vector3.new(0, 5.2, -7), COLORS.dark, Enum.Material.Metal)
     local gui = Instance.new("SurfaceGui")
-    gui.Face = Enum.NormalId.Front
+    gui.Face = Enum.NormalId.Back
     gui.CanvasSize = Vector2.new(600, 140)
     gui.Parent = board
 
@@ -83,11 +83,9 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
     if stationType == "Armory" then
         for i = -1, 1 do
             local rack = createPart(zone, "WeaponRack", Vector3.new(1, 5, 7), center + Vector3.new(i * 8, 3, 4), COLORS.metal, Enum.Material.DiamondPlate)
-            rack:AddTag("HideoutFixture")
             createPart(zone, "RackShelf", Vector3.new(1.4, 0.25, 7.5), rack.Position + Vector3.new(0, -1, 0), COLORS.warm, Enum.Material.Metal)
             for j = -1, 1 do
-                local display = createPart(zone, "DisplayWeapon", Vector3.new(0.25, 0.35, 4), rack.Position + Vector3.new(0.7, j * 1.25, 0), COLORS.dark, Enum.Material.Metal, { canCollide = false })
-                display:AddTag("HideoutFixture")
+                createPart(zone, "DisplayWeapon", Vector3.new(0.25, 0.35, 4), rack.Position + Vector3.new(0.7, j * 1.25, 0), COLORS.dark, Enum.Material.Metal, { canCollide = false })
             end
         end
     elseif stationType == "Workshop" then
@@ -101,13 +99,11 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
             local screen = createPart(zone, "Monitor", Vector3.new(5, 3, 0.3), center + Vector3.new(i * 6, 4, 2), COLORS.dark, Enum.Material.Metal)
             createPart(zone, "MonitorDisplay", Vector3.new(4.5, 2.5, 0.12), screen.Position + Vector3.new(0, 0, -0.22), COLORS.blue, Enum.Material.Neon, { canCollide = false })
         end
-        local desk = createPart(zone, "OperatorDesk", Vector3.new(18, 1, 3), center + Vector3.new(0, 2, 6), COLORS.metal, Enum.Material.Metal)
-        desk:AddTag("HideoutFixture")
+        createPart(zone, "OperatorDesk", Vector3.new(18, 1, 3), center + Vector3.new(0, 2, 6), COLORS.metal, Enum.Material.Metal)
     elseif stationType == "Wardrobe" then
         for _, side in {-1, 1} do
-            local bank = createPart(zone, "LockerBank", Vector3.new(4.8, 6, 2.4),
+            createPart(zone, "LockerBank", Vector3.new(4.8, 6, 2.4),
                 center + Vector3.new(side * 8, 3.55, -5), COLORS.metal, Enum.Material.Metal)
-            bank:AddTag("HideoutFixture")
         end
     elseif stationType == "Living" then
         createPart(zone, "BunkBed", Vector3.new(7, 1, 3), center + Vector3.new(-5, 1.6, 3), COLORS.metal, Enum.Material.Metal)
@@ -297,7 +293,6 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     end
 
     local counter = createPart(model, "DealerCounter", Vector3.new(8, 3, 2), Vector3.new(x, y + 3.5, z - 23), Color3.fromRGB(75, 49, 31), Enum.Material.Wood)
-    counter:AddTag("HideoutFixture")
     local prompt = Instance.new("ProximityPrompt")
     prompt.ActionText = Locale.Get("OpenMarketPrompt")
     prompt.ObjectText = Locale.Get("StationDealer")
@@ -312,6 +307,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     HideoutBuilder.UpdateDecos(userId, savedData.Decos or {})
 
     local spawnCFrame = CFrame.new(x, y + 5, z + 20)
+    model:AddTag("PersonalDen")
     return model, spawnCFrame, prompt, stationPrompts
 end
 
