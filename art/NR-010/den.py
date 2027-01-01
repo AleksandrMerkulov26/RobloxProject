@@ -53,15 +53,22 @@ assert len(b.objects)==16
 start()
 for obj in b.objects:
     key=obj.name.split('.')[0]
-    tile={'Sofa':'wood','Backrest':'wood','Cushion':'wood','Armrest':'wood','Table':'iron',
+    tile={'Sofa':'rubber','Backrest':'teal','Cushion':'teal','Armrest':'rubber','Table':'iron',
           'TableTop':'pine','TableBand':'rubber','FieldRadio':'steel','Tuner':'teal','Antenna':'iron'}[key]
     verts=[bm.verts.new(obj.location+v.co) for v in obj.data.vertices]
     for f in obj.data.polygons:
         bm.faces.new([verts[i] for i in f.vertices]).material_index=names.index(tile)
 for x0 in (-4.65,4.65):
-    box(x0,1.72,4.55,.14,3.52,.15,'pine')
+    box(x0,0,5.57,.14,3.52,.075,'pine')
 for i in range(4):box(-.48+i*.13,5.25,4.11+i*.055,1.44,.95,.05,'paper' if i%2 else 'blue')
-mug(-1.83,4.92,4.07)
+mug(-1.63,4.68,4.07)
+tube((-2.54,5.76,4.07),(-2.54,5.76,4.19),.72,'rubber')
+tube((-2.54,5.76,4.19),(-2.54,5.76,5.42),.11,'steel')
+tube((-2.54,5.76,5.27),(-2.54,5.76,5.49),.8,'lamp')
+tube((-2.54,5.76,5.46),(-2.54,5.76,5.93),.94,'orange')
+for x0 in (-3,0,3):
+    for i in (-1,1):
+        for j in (5.37,6.04):pin(x0+i*.68,-1.17,j,.1,'rubber')
 for j in range(6):box(1.05+j*.09,4.93,4.37,.048,.045,.36,'rubber')
 for j in range(2):pin(1.73+.37*j,4.92,4.35,.17,'iron')
 # The lounge is on the raised wardrobe floor.
@@ -74,7 +81,7 @@ for i in range(13):box(0,-.52,.32+i*.34,6.65,.09,.19,'iron')
 for s in (-1,1):
     box(s*3.39,-.55,2.52,.19,.16,4.75,'orange')
     for j in range(3):pin(s*3.39,-.65,.54+j*1.98,.11,'steel')
-box(0,-.22,1.48,7.5,1.44,.22,'steel')
+box(0,-.22,1.95,7.5,1.44,.16,'steel')
 box(0,-.61,4.81,6.24,.39,.19,'lamp')
 for i in range(3):
     box(-2.27+i*2.28,-.54,.72,2.1,.19,1.08,'blue',.06)
@@ -103,7 +110,7 @@ start()
 box(0,0,1.6,8,2,3.2,'iron',.12)
 for i in (-1,0,1):
     for j in range(3):
-        box(2.57*i,-1,.59+j*.92,2.42,.09,.82,'blue',.045)
+        box(2.57*i,-1,.59+j*.92,2.42,.09,.82,'blue',.025)
         box(2.57*i,-1.08,.78+j*.92,.93,.12,.12,'steel')
 box(0,0,3.18,8.15,2.12,.15,'steel',.06)
 case(-2.25,0,3.26,2.78,'rubber')
@@ -245,6 +252,16 @@ for s in (-1,1):
     box(8*s,-.74,9,.54,.13,2.14,'lamp')
 box(0,0,15.9,17.42,1.36,1.9,'iron',.12)
 box(0,-.69,15.9,12,.13,.71,'steel')
+for side in (-1,1):
+    for j in range(3):
+        x0=side*(11.2+j*5.06)
+        box(x0,0,15.88,5.03,.82,1.37,'iron')
+        box(x0,-.46,15.88,4.76,.18,.89,'steel')
+        for k in range(7):box(x0-1.81+k*.6,-.61,15.88,.37,.11,.73,'rubber')
+    for z0 in (13.45,14):
+        tube((side*8.46,0,z0),(side*29.84,0,z0),.38,'orange' if z0>13.5 else 'steel')
+    for x0 in (10,16,22,28):
+        box(side*x0,0,14.4,.21,.65,2.52,'iron')
 finish('DenEntry')
 start()
 box(0,0,0,10.36,.63,2.51,'rubber',.12)

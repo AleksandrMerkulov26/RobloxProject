@@ -23,8 +23,8 @@ return function(model,userId,place,library,sign)
     local art=Instance.new("Folder")
     art.Name="DenArt"
     art.Parent=model
-    local function add(name,a,b,c,rot)
-        return place(art,name,origin*CF(a,b,c)*yaw(rot or 0))
+    local function add(name,dx,dy,dz,rot)
+        return place(art,name,origin*CF(dx,dy,dz)*yaw(rot or 0))
     end
     local lounge=add("DenLounge",22,0,18)
     add("DenEntry",0,2,25.9,180)
@@ -92,7 +92,7 @@ return function(model,userId,place,library,sign)
         elseif name:match("^Pedestal_") then
             replace(o,"DenDisplay",foot)
         elseif name:match("^TrophyItem_") then
-            local key=trophies[name:sub(12)]
+            local key=trophies[name:match("^TrophyItem_(.+)$")]
             if not key then return end
             local mesh=replace(o,key,o.CFrame)
             if mesh then
