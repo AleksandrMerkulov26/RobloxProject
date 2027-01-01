@@ -136,6 +136,54 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
     return zone, stationPrompt
 end
 
+-- Local coordinates are relative to the foundation centre. Decorative parts
+-- must never intercept prompts, camera rays or character movement.
+local function addInterior(model: Model, origin: Vector3)
+    local shell = Instance.new("Folder")
+    shell.Name = "Interior"
+    local function trim(name: string, size: Vector3, offset: Vector3, tint: Color3, material: Enum.Material)
+        local part = createPart(shell, name, size, origin + offset, tint, material, { canCollide = false })
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = false
+    end
+
+    local steel = Enum.Material.Metal
+    for _, side in {-1, 1} do
+        trim("WallSkirt", Vector3.new(0.22, 4, 52), Vector3.new(side * 29.88, 4, 1), COLORS.dark, Enum.Material.DiamondPlate)
+        trim("SafetyRail", Vector3.new(0.32, 0.18, 52), Vector3.new(side * 29.82, 6, 1), COLORS.warm, steel)
+        trim("SupplyDuct", Vector3.new(2.4, 1.25, 52), Vector3.new(side * 25, 18.1, 1), COLORS.metal, steel)
+        trim("SignBracket", Vector3.new(0.8, 17.8, 0.65), Vector3.new(side * 13, 11, -24.65), COLORS.dark, steel)
+        for _, depth in {-12, 13} do
+            trim("LampHousing", Vector3.new(5.6, 0.85, 1.45), Vector3.new(side * 16, 19.56, depth), COLORS.metal, steel)
+        end
+    end
+    for _, depth in {-23, 1, 24} do
+        trim("CrossBeam", Vector3.new(60, 1.1, 0.8), Vector3.new(0, 19.44, depth), COLORS.wall, steel)
+        for _, side in {-1, 1} do
+            trim("Pier", Vector3.new(0.9, 16.9, 1), Vector3.new(side * 29.5, 10.45, depth), COLORS.metal, steel)
+            trim("DuctBand", Vector3.new(2.55, 1.5, 0.42), Vector3.new(side * 25, 18.1, depth), COLORS.dark, steel)
+        end
+    end
+
+    -- Lounge kit. Keep the existing collision cores under the cushions and top.
+    local leather = Color3.fromRGB(102, 65, 48)
+    local wood = Color3.fromRGB(137, 95, 62)
+    for _, dx in {-3, 0, 3} do
+        trim("Cushion", Vector3.new(2.92, 0.42, 3.1), Vector3.new(22 + dx, 4.65, 17.6), leather, Enum.Material.Leather)
+        trim("Backrest", Vector3.new(2.92, 2.25, 0.8), Vector3.new(22 + dx, 5.52, 19.58), leather, Enum.Material.Leather)
+    end
+    for _, side in {-1, 1} do
+        trim("Armrest", Vector3.new(0.52, 1.15, 3.95), Vector3.new(22 + side * 4.75, 4.99, 18), leather, Enum.Material.Leather)
+        trim("TableBand", Vector3.new(0.28, 1.15, 3.08), Vector3.new(22 + side * 2.55, 3.3, 13), COLORS.dark, steel)
+    end
+    trim("TableTop", Vector3.new(6.18, 0.2, 3.18), Vector3.new(22, 3.97, 13), wood, Enum.Material.WoodPlanks)
+    trim("FieldRadio", Vector3.new(1.6, 0.88, 0.7), Vector3.new(23.6, 4.51, 13.45), COLORS.metal, steel)
+    trim("Tuner", Vector3.new(0.65, 0.12, 0.06), Vector3.new(23.86, 4.63, 13.08), COLORS.green, Enum.Material.Neon)
+    trim("Antenna", Vector3.new(0.06, 1.1, 0.06), Vector3.new(23, 5.5, 13.5), COLORS.dark, steel)
+    shell.Parent = model
+end
+
 function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Model, CFrame, ProximityPrompt, { [string]: ProximityPrompt })
     local plotPosition = PLOT_ORIGIN + Vector3.new(((slot - 1) % 4) * PLOT_SPACING, 0, math.floor((slot - 1) / 4) * PLOT_SPACING)
     local model = Instance.new("Model")
@@ -162,10 +210,11 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     createPart(model, "Roof", Vector3.new(64, 2, 54), Vector3.new(x, y + 21, z), COLORS.dark, Enum.Material.Metal)
 
     addLight(model, "CeilingLight_A", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z - 12))
-    addLight(model, "CeilingLight_B", COLORS.warm, 3.5, 38, Vector3.new(x + 16, y + 19, z - 12))
+    addLight(model, "CeilingLight_B", Color3.fromRGB(192, 220, 244), 3.5, 38, Vector3.new(x + 16, y + 19, z - 12))
     addLight(model, "CeilingLight_C", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z + 13))
-    addLight(model, "CeilingLight_D", COLORS.warm, 3.5, 38, Vector3.new(x + 16, y + 19, z + 13))
+    addLight(model, "CeilingLight_D", Color3.fromRGB(192, 220, 244), 3.5, 38, Vector3.new(x + 16, y + 19, z + 13))
 
+    addInterior(model, plotPosition)
     local stationPrompts = {}
     local _, armoryPrompt = addZone(model, "Armory", Locale.Get("StationArmory"), Vector3.new(x - 17, y + 2.2, z - 10), COLORS.warm, "Armory")
     local _, workshopPrompt = addZone(model, "Workshop", Locale.Get("StationWorkshop"), Vector3.new(x + 17, y + 2.2, z - 10), COLORS.blue, "Workshop")
