@@ -121,6 +121,74 @@ function MapBuilder.ClearHazards()
     end
 end
 
+-- Archive wayfinding is removed with HeistFacility. Keep decoration out of
+-- grapple, camera and guard raycasts, including the trim around doorways.
+local function dressArchive(facility: Folder)
+    local metal = Color3.fromRGB(28, 38, 48)
+    local amber = Color3.fromRGB(245, 174, 76)
+    local cyan = Color3.fromRGB(100, 207, 234)
+    local function detail(name: string, pos: Vector3, size: Vector3, color: Color3): Part
+        local part = Instance.new("Part")
+        part.Name = name
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = false
+        part.Position = pos
+        part.Size = size
+        part.Color = color
+        part.Material = Enum.Material.Metal
+        part.Parent = facility
+        return part
+    end
+
+    local function placard(pos: Vector3, width: number, title: string, accent: Color3)
+        local panel = detail("ArchiveSign", pos, Vector3.new(width, 3, 0.3), metal)
+        local gui = Instance.new("SurfaceGui")
+        gui.Face = Enum.NormalId.Back
+        gui.CanvasSize = Vector2.new(width * 32, 96)
+        gui.LightInfluence = 0.25
+        gui.Parent = panel
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromScale(1, 1)
+        label.BackgroundTransparency = 1
+        label.TextColor3 = accent
+        label.Text = title
+        label.Font = Enum.Font.GothamBold
+        label.TextSize = 58
+        label.Parent = gui
+    end
+
+    local function portal(x: number, z: number, title: string, accent: Color3)
+        placard(Vector3.new(x, 12.6, z + 1.17), 16, title, accent)
+        for _, side in {-1, 1} do
+            detail("DoorJamb", Vector3.new(x + side * 5.4, 5.5, z + 1.16), Vector3.new(0.8, 11, 0.3), accent)
+        end
+        detail("Threshold", Vector3.new(x, 0.025, z + 1.6), Vector3.new(10, 0.04, 0.6), accent)
+    end
+    portal(-40, 5, "01   SECURITY", amber)
+    portal(40, 15, "02   SERVERS", cyan)
+    placard(Vector3.new(0, 10.74, 38.8), 34, "01  <     ARCHIVE     >  02", Color3.fromRGB(220, 224, 211))
+    placard(Vector3.new(0, 13.45, -61.83), 18, "03   VAULT", amber)
+
+    -- Records cabinets on the solid room dividers, facing the hall.
+    for _, side in {-1, 1} do
+        local z = if side < 0 then 6 else 16
+        local accent = if side < 0 then amber else cyan
+        for bay = 0, 2 do
+            local x = side * (51 + bay * 6)
+            detail("FileCase", Vector3.new(x, 4, z + 0.22), Vector3.new(5.9, 8, 0.44), metal)
+            for row = 1, 4 do
+                local y = row * 1.9 - 0.85
+                detail("FileDrawer", Vector3.new(x, y, z + 0.49), Vector3.new(5.56, 1.72, 0.14), Color3.fromRGB(70, 87, 94))
+                detail("IndexTab", Vector3.new(x - 1.8, y, z + 0.59), Vector3.new(1.05, 0.44, 0.08), accent)
+                detail("Pull", Vector3.new(x + 0.5, y, z + 0.64), Vector3.new(1.6, 0.22, 0.18), metal)
+            end
+        end
+    end
+end
+
 function MapBuilder.BuildMap(
     mapConfig: MapConfig,
     onVaultUnlocked: (doorPosition: Vector3, player: Player, withKeycard: boolean) -> ()
@@ -412,6 +480,8 @@ function MapBuilder.BuildMap(
     if mapConfig.Id == "Warehouse" then
         WarehouseLayout.build(facility, vaultDoor)
         facility:AddTag("WarehouseSlice")
+    elseif mapConfig.Id == "Archive" then
+        dressArchive(facility)
     end
     return lootSpawnPoints
 end
