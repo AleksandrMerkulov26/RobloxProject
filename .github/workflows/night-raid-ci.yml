@@ -60,6 +60,9 @@ jobs:
       - name: Check server grapple lifecycle
         working-directory: NightRaid
         run: lune run tests/Grapple.spec.luau
+      - name: Check gadget skins and equipment transitions
+        working-directory: NightRaid
+        run: lune run tests/GadgetSkins.spec.luau
       - name: Check isolated profile persistence
         working-directory: NightRaid
         run: lune run tests/DataService.spec.luau
