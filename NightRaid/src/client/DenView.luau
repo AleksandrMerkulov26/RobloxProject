@@ -31,14 +31,18 @@ return function(model,userId,place,library,sign)
     for _,side in {-1,1} do
         add("DenWalk",0,2.045,side*9.65)
         for _,depth in {-12,12} do
-            add("DenPipe",side*29.12,12,depth,-90*side)
+            add("DenPipe",side*37.12,12,depth,-90*side)
             add("DenTray",side*8.6,18.42,depth)
         end
-        add("DenPanel",side*29.37,7.23,-4,-90*side)
+        -- Keep the side aisles clear between the service panels and stations.
+        add(if side<0 then "RackWorn" else "RackLow",side*26,2,-30.5,90)
+        add(if side<0 then "Case" else "Wrapped",side*16,2,-32)
+        add("BoxMedium",side*16,5.04,-32,side*8)
+        add("DenPanel",side*37.37,7.23,-4,-90*side)
         add("Server96",-17+side*7.7,2.75,7.9)
     end
-    add("Plan96",-17,11.4,-24.68)
-    add("Clock96",17,11.1,-24.63)
+    add("Plan96",-17,11.4,-34.68)
+    add("Clock96",17,11.1,-34.63)
     if library.DenMarket then
         add("Smoke96",2.57,6.47,-23)
         add("Smoke96",1.82,6.47,-23)

@@ -17,7 +17,7 @@ local dress=loadSource("client/DenView")
 local config=require("../src/shared/HideoutDecoConfig")
 local kit=require("../src/client/DenGeometry")
 local available=table.clone(kit)
-for _,group in {require("../src/client/Shift96"),require("../src/client/SliceGeometry")} do
+for _,group in {require("../src/client/Env95"),require("../src/client/Shift96"),require("../src/client/SliceGeometry")} do
     for name,value in group do available[name]=value end
 end
 local refresh={}
@@ -84,6 +84,11 @@ for _,n in {2,4} do
     for i=1,n do
         local model,spawn,dealer,stations=builder.Build(100+i,i,if i==1 then saved else {})
         table.insert(homes,model)
+        local floor=model.Foundation
+        assert(floor.Size.X==80 and floor.Size.Z==64)
+        assert(floor.Position.Z+floor.Size.Z/2==27 and floor.Position.Z-floor.Size.Z/2==-37)
+        assert(model.BackWall.Position.Z==-36 and model.Roof.Position.Z==floor.Position.Z)
+        assert(model.RightWall.Position.X-model.LeftWall.Position.X==78)
         assert(model:GetAttribute("OwnerUserId")==100+i)
         assert(model:GetAttribute("OriginX")==300+100*(i-1))
         assert((model.HideoutDecos:FindFirstChild("Deco_ArmoredDoorPillarL")~=nil)==(i==1))
