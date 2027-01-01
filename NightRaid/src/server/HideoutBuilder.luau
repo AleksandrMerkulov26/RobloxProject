@@ -52,7 +52,7 @@ end
 local function addLabel(parent: Instance, title: string, accent: Color3, center: Vector3)
     local board = createPart(parent, "StationSign", Vector3.new(10, 2.2, 0.35), center + Vector3.new(0, 5.2, -7), COLORS.dark, Enum.Material.Metal)
     local gui = Instance.new("SurfaceGui")
-    gui.Face = Enum.NormalId.Front
+    gui.Face = Enum.NormalId.Back
     gui.CanvasSize = Vector2.new(600, 140)
     gui.Parent = board
 
@@ -100,6 +100,11 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
             createPart(zone, "MonitorDisplay", Vector3.new(4.5, 2.5, 0.12), screen.Position + Vector3.new(0, 0, -0.22), COLORS.blue, Enum.Material.Neon, { canCollide = false })
         end
         createPart(zone, "OperatorDesk", Vector3.new(18, 1, 3), center + Vector3.new(0, 2, 6), COLORS.metal, Enum.Material.Metal)
+    elseif stationType == "Wardrobe" then
+        for _, side in {-1, 1} do
+            createPart(zone, "LockerBank", Vector3.new(4.8, 6, 2.4),
+                center + Vector3.new(side * 8, 3.55, -5), COLORS.metal, Enum.Material.Metal)
+        end
     elseif stationType == "Living" then
         createPart(zone, "BunkBed", Vector3.new(7, 1, 3), center + Vector3.new(-5, 1.6, 3), COLORS.metal, Enum.Material.Metal)
         createPart(zone, "Mattress", Vector3.new(6.6, 0.45, 2.7), center + Vector3.new(-5, 2.3, 3), Color3.fromRGB(75, 95, 112), Enum.Material.Fabric)
@@ -107,7 +112,7 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
         createPart(zone, "Seat", Vector3.new(4, 1, 2), center + Vector3.new(4, 1.2, 5), Color3.fromRGB(85, 65, 52), Enum.Material.Fabric)
     end
 
-    addLight(zone, "StationLight", accent, 2.2, 24, center + Vector3.new(0, 9, 0))
+    addLight(zone, "StationLight", accent, 0.31, 24, center + Vector3.new(0, 9, 0))
 
     local stationPrompt = Instance.new("ProximityPrompt")
     stationPrompt.Name = "StationPrompt"
@@ -125,6 +130,65 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
     end
 
     return zone, stationPrompt
+end
+
+-- Local coordinates are relative to the foundation centre. Decorative parts
+-- must never intercept prompts, camera rays or character movement.
+local function addInterior(model: Model, origin: Vector3)
+    local shell = Instance.new("Folder")
+    shell.Name = "Interior"
+    local function trim(name: string, size: Vector3, offset: Vector3, tint: Color3, material: Enum.Material)
+        local part = createPart(shell, name, size, origin + offset, tint, material, { canCollide = false })
+        part.CanQuery = false
+        part.CanTouch = false
+        part.CastShadow = false
+    end
+
+    local steel = Enum.Material.Metal
+    for _, side in {-1, 1} do
+        trim("TunnelWall", Vector3.new(1, 14, 16), Vector3.new(side * 6.5, 9, 35), COLORS.wall, Enum.Material.Concrete)
+        trim("TunnelSlab", Vector3.new(14, 1, 16), Vector3.new(0, 9 + side * 7.5, 35), COLORS.dark, steel)
+        trim("TunnelGuide", Vector3.new(0.1, 0.16, 16), Vector3.new(side * 5.95, 4, 35), COLORS.warm, steel)
+        trim("EntryWall", Vector3.new(32, 18, 1), Vector3.new(side * 22, 11, 26.5), COLORS.wall, Enum.Material.Concrete)
+        trim("EntrySkirt", Vector3.new(32, 4, 0.2), Vector3.new(side * 22, 4, 25.9), COLORS.dark, Enum.Material.DiamondPlate)
+        trim("EntryRail", Vector3.new(32, 0.18, 0.25), Vector3.new(side * 22, 6, 25.85), COLORS.warm, steel)
+        trim("WallSkirt", Vector3.new(0.22, 4, 62), Vector3.new(side * 37.88, 4, -4), COLORS.dark, Enum.Material.DiamondPlate)
+        trim("SafetyRail", Vector3.new(0.32, 0.18, 62), Vector3.new(side * 37.82, 6, -4), COLORS.warm, steel)
+        trim("SupplyDuct", Vector3.new(2.4, 1.25, 62), Vector3.new(side * 33, 18.1, -4), COLORS.metal, steel)
+        trim("SignBracket", Vector3.new(0.8, 17.8, 0.65), Vector3.new(side * 13, 11, -34.65), COLORS.dark, steel)
+        for _, depth in {-12, 13} do
+            trim("LampHousing", Vector3.new(5.6, 0.85, 1.45), Vector3.new(side * 16, 19.56, depth), COLORS.metal, steel)
+        end
+    end
+    for _, depth in {-33, -16, 4, 24} do
+        trim("CrossBeam", Vector3.new(76, 1.1, 0.8), Vector3.new(0, 19.44, depth), COLORS.wall, steel)
+        for _, side in {-1, 1} do
+            trim("Pier", Vector3.new(0.9, 16.9, 1), Vector3.new(side * 37.5, 10.45, depth), COLORS.metal, steel)
+            trim("DuctBand", Vector3.new(2.55, 1.5, 0.42), Vector3.new(side * 33, 18.1, depth), COLORS.dark, steel)
+        end
+    end
+
+    -- Lounge kit. Keep the existing collision cores under the cushions and top.
+    local leather = Color3.fromRGB(102, 65, 48)
+    local wood = Color3.fromRGB(137, 95, 62)
+    for _, dx in {-3, 0, 3} do
+        trim("Cushion", Vector3.new(2.92, 0.42, 3.1), Vector3.new(22 + dx, 4.65, 17.6), leather, Enum.Material.Leather)
+        trim("Backrest", Vector3.new(2.92, 2.25, 0.8), Vector3.new(22 + dx, 5.52, 19.58), leather, Enum.Material.Leather)
+    end
+    for _, side in {-1, 1} do
+        trim("Armrest", Vector3.new(0.52, 1.15, 3.95), Vector3.new(22 + side * 4.75, 4.99, 18), leather, Enum.Material.Leather)
+        trim("TableBand", Vector3.new(0.28, 1.15, 3.08), Vector3.new(22 + side * 2.55, 3.3, 13), COLORS.dark, steel)
+    end
+    trim("TableTop", Vector3.new(6.18, 0.2, 3.18), Vector3.new(22, 3.97, 13), wood, Enum.Material.WoodPlanks)
+    trim("FieldRadio", Vector3.new(1.6, 0.88, 0.7), Vector3.new(23.6, 4.51, 13.45), COLORS.metal, steel)
+    trim("Tuner", Vector3.new(0.65, 0.12, 0.06), Vector3.new(23.86, 4.63, 13.08), COLORS.green, Enum.Material.Neon)
+    trim("Antenna", Vector3.new(0.06, 1.1, 0.06), Vector3.new(23, 5.5, 13.5), COLORS.dark, steel)
+    trim("EntryLintel", Vector3.new(12, 4, 1), Vector3.new(0, 18, 26.5), COLORS.wall, Enum.Material.Concrete)
+    trim("Shutter", Vector3.new(12, 14, 0.3), Vector3.new(0, 9, 42.7), COLORS.metal, steel)
+    for row = 1, 13 do
+        trim("ShutterSeam", Vector3.new(12, 0.09, 0.12), Vector3.new(0, 2 + row, 42.52), COLORS.dark, steel)
+    end
+    shell.Parent = model
 end
 
 function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Model, CFrame, ProximityPrompt, { [string]: ProximityPrompt })
@@ -146,18 +210,22 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     model.Parent = hideouts
 
     local x, y, z = plotPosition.X, plotPosition.Y, plotPosition.Z
-    createPart(model, "Foundation", Vector3.new(64, 4, 54), Vector3.new(x, y, z), COLORS.dark, Enum.Material.Metal)
-    createPart(model, "BackWall", Vector3.new(64, 18, 2), Vector3.new(x, y + 11, z - 26), COLORS.wall, Enum.Material.Concrete)
-    createPart(model, "LeftWall", Vector3.new(2, 18, 54), Vector3.new(x - 31, y + 11, z), COLORS.wall, Enum.Material.Concrete)
-    createPart(model, "RightWall", Vector3.new(2, 18, 54), Vector3.new(x + 31, y + 11, z), COLORS.wall, Enum.Material.Concrete)
-    createPart(model, "Roof", Vector3.new(64, 2, 54), Vector3.new(x, y + 21, z), COLORS.dark, Enum.Material.Metal)
+    createPart(model, "Foundation", Vector3.new(80, 4, 64), Vector3.new(x, y, z - 5), COLORS.dark, Enum.Material.Metal)
+    createPart(model, "BackWall", Vector3.new(80, 18, 2), Vector3.new(x, y + 11, z - 36), COLORS.wall, Enum.Material.Concrete)
+    createPart(model, "LeftWall", Vector3.new(2, 18, 64), Vector3.new(x - 39, y + 11, z - 5), COLORS.wall, Enum.Material.Concrete)
+    createPart(model, "RightWall", Vector3.new(2, 18, 64), Vector3.new(x + 39, y + 11, z - 5), COLORS.wall, Enum.Material.Concrete)
+    createPart(model, "Roof", Vector3.new(80, 2, 64), Vector3.new(x, y + 21, z - 5), COLORS.dark, Enum.Material.Metal)
 
-    addLight(model, "CeilingLight_A", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z - 12))
-    addLight(model, "CeilingLight_B", COLORS.warm, 3.5, 38, Vector3.new(x + 16, y + 19, z - 12))
-    addLight(model, "CeilingLight_C", COLORS.warm, 3.5, 38, Vector3.new(x - 16, y + 19, z + 13))
-    addLight(model, "CeilingLight_D", COLORS.warm, 3.5, 38, Vector3.new(x + 16, y + 19, z + 13))
+    addLight(model, "CeilingLight_A", COLORS.warm, 0.56, 38, Vector3.new(x - 16, y + 19, z - 12))
+    addLight(model, "CeilingLight_B", Color3.fromRGB(192, 220, 244), 0.56, 38, Vector3.new(x + 16, y + 19, z - 12))
+    addLight(model, "CeilingLight_C", COLORS.warm, 0.56, 38, Vector3.new(x - 16, y + 19, z + 13))
+    addLight(model, "CeilingLight_D", Color3.fromRGB(192, 220, 244), 0.56, 38, Vector3.new(x + 16, y + 19, z + 13))
 
+    addInterior(model, plotPosition)
     local stationPrompts = {}
+    for _, side in {-1, 1} do
+        addLight(model, "StoreLight", COLORS.warm, 0.65, 26, Vector3.new(x + side * 26, y + 18.5, z - 23))
+    end
     local _, armoryPrompt = addZone(model, "Armory", Locale.Get("StationArmory"), Vector3.new(x - 17, y + 2.2, z - 10), COLORS.warm, "Armory")
     local _, workshopPrompt = addZone(model, "Workshop", Locale.Get("StationWorkshop"), Vector3.new(x + 17, y + 2.2, z - 10), COLORS.blue, "Workshop")
     local _, commandPrompt = addZone(model, "Command", Locale.Get("StationCommand"), Vector3.new(x - 17, y + 2.2, z + 13), COLORS.green, "Command")
@@ -169,7 +237,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     stationPrompts.Wardrobe = wardrobePrompt
 
     -- Неоновая вывеска синдиката над базой
-    local signPart = createPart(model, "NeonSign", Vector3.new(24, 2, 0.4), Vector3.new(x, y + 15, z - 25), Color3.fromRGB(255, 140, 40), Enum.Material.Neon)
+    local signPart = createPart(model, "NeonSign", Vector3.new(24, 2, 0.4), Vector3.new(x, y + 15, z - 35), Color3.fromRGB(255, 140, 40), Enum.Material.Neon)
     local signBB = Instance.new("BillboardGui")
     signBB.Size = UDim2.new(0, 320, 0, 50)
     signBB.AlwaysOnTop = false
@@ -207,7 +275,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
         -- Подсветка постамента
         local pLight = Instance.new("PointLight")
         pLight.Range = 8
-        pLight.Brightness = 1.5
+        pLight.Brightness = 0.32
         pLight.Color = tData.Color
         pLight.Parent = model:FindFirstChild("Pedestal_" .. tData.Id)
 
@@ -253,6 +321,7 @@ function HideoutBuilder.Build(userId: number, slot: number, savedData: any): (Mo
     HideoutBuilder.UpdateDecos(userId, savedData.Decos or {})
 
     local spawnCFrame = CFrame.new(x, y + 5, z + 20)
+    model:AddTag("PersonalDen")
     return model, spawnCFrame, prompt, stationPrompts
 end
 
@@ -289,8 +358,8 @@ function HideoutBuilder.UpdateDecos(userId: number, decos: { [string]: boolean }
                 l.Parent = baseSign
             end
         end
-        createPart(decoFolder, "Deco_NeonEmblemL", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x - 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
-        createPart(decoFolder, "Deco_NeonEmblemR", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x + 13.5, y + 15, z - 25), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_NeonEmblemL", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x - 13.5, y + 15, z - 35), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
+        createPart(decoFolder, "Deco_NeonEmblemR", Vector3.new(1.6, 1.6, 0.5), Vector3.new(x + 13.5, y + 15, z - 35), Color3.fromRGB(0, 255, 200), Enum.Material.Neon, { canCollide = false })
     end
 
     if decos.TacticalMap then

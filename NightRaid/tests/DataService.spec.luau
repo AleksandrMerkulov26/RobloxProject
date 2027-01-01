@@ -360,6 +360,34 @@ test("preserve unknown nested upgrade and hideout fields", function()
     assert(a.LoadPlayerData(p) and a.SavePlayerData(p))
     assert(db.value.Upgrades.Extra == 1 and db.value.Hideout.Extra == 2)
 end)
+test("dealer decor and trophies survive profile reopen", function()
+    local db = {value = 100000}
+    local a,p,c,_,_,_,_,players = server(db,"A")
+    assert(a.LoadPlayerData(p))
+    local source = fs.readFile("src/server/init.server.luau")
+    local handler = assert(source:match("Remotes%.BuyHideoutDeco%.OnServerEvent:Connect%(.-\nend%)"))
+    local fn
+    local part = {Position = roblox.Vector3.zero, Health = 100, IsA = function() return true end}
+    local model = {FindFirstChild = function() return part end, FindFirstChildOfClass = function() return part end}
+    p.Character = model
+    luau.load(handler, {environment = {
+        HideoutBuilder = { UpdateDecos = noop }, Players = players, eliminatedPlayers = {}, CoopService = {IsDowned = function() return false end},
+        playerHideouts = {[p] = {Model = model}}, canPerformAction = function() return true end,
+        HideoutDecoConfig = require("../src/shared/HideoutDecoConfig"), DataService = a,
+        Remotes = {CurrentPhase = {Value = "LobbyPhase"}, HideoutDecoUpdated = {FireClient = noop},
+            InventoryUpdated = {FireClient = noop}, BuyHideoutDeco = {OnServerEvent = {
+                Connect = function(_,callback) fn = callback end}}},
+    }})()
+    assert(a.UnlockTrophy(p,"Crown"))
+    fn(p,"ArmoredDoor")
+    fn(p,"ArmoredDoor")
+    assert(c.Value==97500 and a.GetHideoutDecos(p).ArmoredDoor)
+    a.RemovePlayer(p)
+    local nextServer,q,balance=server(db,"B")
+    assert(nextServer.LoadPlayerData(q))
+    assert(balance.Value==97500 and nextServer.GetHideoutDecos(q).ArmoredDoor)
+    assert(nextServer.GetTrophies(q).Crown and not nextServer.GetTrophies(q).GoldBar)
+end)
 test("dealer purchase rollback in the actual server callback", function()
     local db = {value = 100000}
     local a,p,c,_,_,_,_,players = server(db,"A")

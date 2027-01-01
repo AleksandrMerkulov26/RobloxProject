@@ -30,6 +30,10 @@ local shift=require(script.Parent.Shift96)
 for name,entry in shift do
     depot[name]=entry
 end
+local den=require(script.Parent.DenGeometry)
+for name,entry in den do
+    depot[name]=entry
+end
 local sharedAtlas
 local function makeAtlas(isDepot)
     local size = if isDepot then Vector2.new(512,512) else Vector2.new(1024,1024)
@@ -118,7 +122,7 @@ local function decode(name, entry, mesh)
     local template = decorative(AssetService:CreateMeshPartAsync(content,{
         CollisionFidelity = Enum.CollisionFidelity.Box,
     }))
-    template.CastShadow = not shift[name] and name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
+    template.CastShadow = not den[name] and not shift[name] and name ~= "Warehouse_Treads_A" and name ~= "Workshop_Conduit_A"
     template.Name = name
     template.Color = rgb(171,174,183)
     if depot[name] then
@@ -782,13 +786,23 @@ else
     warn("NightRaid: depot vertex fallback",resultAtlas)
 end
 script:SetAttribute("DepotTextured",okAtlas)
-for name,entry in depot do
+-- Load the player's home before the raid-only props.
+for name,entry in den do
     loadTemplate(name,entry)
+end
+for name,entry in depot do
+    if not den[name] then
+        loadTemplate(name,entry)
+    end
 end
 require(script.Parent.GrappleView).setArt(place)
 require(script.Parent.GadgetSkins)(place,library)
 script:SetAttribute("Templates",count)
 script:SetAttribute("DecodeMs",math.round((os.clock()-started)*1000))
+local denView=require(script.Parent.DenView)
+listen("PersonalDen",function(model)
+    denView(model,game:GetService("Players").LocalPlayer.UserId,place,library,sign)
+end)
 listen("NRProp",prop)
 if count==0 then return end
 
