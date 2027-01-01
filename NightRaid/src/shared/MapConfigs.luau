@@ -238,6 +238,7 @@ mapRegistry["Archive"] = {
     Name = Locale.Get("Map_Archive_Name"),
     FloorSize = Vector3.new(150, 10, 150),
     RoofY = 25,
+    PillarHeight = 24,
     Walls = {
         -- Внешние бронированные стены
         { Name = "WallNorth", Size = Vector3.new(150, 24, 4), Position = Vector3.new(0, 12, -75), Color = Color3.fromRGB(30, 34, 40), Material = Enum.Material.Concrete },
@@ -247,12 +248,19 @@ mapRegistry["Archive"] = {
 
         -- Центральный коридор и стены серверной (Восточное крыло)
         { Name = "ServerWallW", Size = Vector3.new(2, 22, 60), Position = Vector3.new(25, 11, -15), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
-        { Name = "ServerWallS", Size = Vector3.new(50, 22, 2), Position = Vector3.new(50, 11, 15), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "ServerWallSInner", Size = Vector3.new(10, 22, 2), Position = Vector3.new(30, 11, 15), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "ServerWallSOuter", Size = Vector3.new(30, 22, 2), Position = Vector3.new(60, 11, 15), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "ServerWallSHeader", Size = Vector3.new(10, 11, 2), Position = Vector3.new(40, 16.5, 15), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
 
         -- Офис охраны и комната досмотра (Западное крыло)
-        { Name = "SecWallE", Size = Vector3.new(2, 22, 50), Position = Vector3.new(-25, 11, -20), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
-        { Name = "SecWallS", Size = Vector3.new(50, 22, 2), Position = Vector3.new(-50, 11, 5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
-        { Name = "SecWindow", Size = Vector3.new(1, 8, 20), Position = Vector3.new(-25, 10, -20), Color = Color3.fromRGB(120, 170, 210), Material = Enum.Material.Glass, Transparency = 0.5, CanCollide = false },
+        { Name = "SecWallENorth", Size = Vector3.new(2, 22, 15), Position = Vector3.new(-25, 11, -37.5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallESouth", Size = Vector3.new(2, 22, 15), Position = Vector3.new(-25, 11, -2.5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallESill", Size = Vector3.new(2, 6, 20), Position = Vector3.new(-25, 3, -20), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallEHeader", Size = Vector3.new(2, 8, 20), Position = Vector3.new(-25, 18, -20), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallSInner", Size = Vector3.new(10, 22, 2), Position = Vector3.new(-30, 11, 5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallSOuter", Size = Vector3.new(30, 22, 2), Position = Vector3.new(-60, 11, 5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWallSHeader", Size = Vector3.new(10, 11, 2), Position = Vector3.new(-40, 16.5, 5), Color = Color3.fromRGB(40, 45, 55), Material = Enum.Material.Metal },
+        { Name = "SecWindow", Size = Vector3.new(1, 8, 20), Position = Vector3.new(-25, 10, -20), Color = Color3.fromRGB(120, 170, 210), Material = Enum.Material.Glass, Transparency = 0.5, CanCollide = true },
 
         -- Защитный тамбур перед хранилищем
         { Name = "AirlockWallW", Size = Vector3.new(2, 22, 30), Position = Vector3.new(-18, 11, -55), Color = Color3.fromRGB(50, 55, 65), Material = Enum.Material.DiamondPlate },
@@ -291,7 +299,7 @@ mapRegistry["Archive"] = {
     },
     Catwalks = {
         -- Верхняя галерея наблюдения над главным холлом
-        { Pos = Vector3.new(0, 13, 35), Size = Vector3.new(60, 1.5, 8), StairsPos = Vector3.new(30, 6.5, 35) },
+        { Pos = Vector3.new(0, 13, 35), Size = Vector3.new(60, 1.5, 8), StairsPos = Vector3.new(33, 6.5, 48) },
     },
     Pipes = {
         { From = Vector3.new(25, 18, -40), To = Vector3.new(25, 18, 15), Radius = 0.8, Color = Color3.fromRGB(60, 140, 210) },
@@ -322,14 +330,14 @@ mapRegistry["Archive"] = {
             { Name = "VaultRoof", Size = Vector3.new(20, 2, 18), Position = Vector3.new(0, 14, -72), Color = Color3.fromRGB(20, 24, 30), Material = Enum.Material.Metal },
         },
         LootPositions = {
-            Vector3.new(-4, 1.5, -72),
-            Vector3.new(4, 1.5, -72),
-            Vector3.new(0, 1.5, -74),
+            Vector3.new(-4, 1.5, -71),
+            Vector3.new(4, 1.5, -71),
+            Vector3.new(0, 1.5, -71),
         }
     },
     ExtractionPos = Vector3.new(0, 4, 65),
     WeaponSpawns = {
-        Vector3.new(-45, 3.5, -15), -- В кабинете охраны
+        Vector3.new(-42.6, 4.12, -14.1), -- В кабинете охраны
         Vector3.new(40, 11, -30),   -- На сервере
         Vector3.new(0, 14.5, 35),   -- На верхнем мостике
     },
@@ -341,18 +349,18 @@ mapRegistry["Archive"] = {
         Vector3.new(0, 3, -35),
         Vector3.new(45, 3, -15),
         Vector3.new(0, 3, 0),
-        Vector3.new(-45, 3, -15),
+        Vector3.new(-45, 3, -9),
     },
     KeycardSpawns = {
-        Vector3.new(-60, 3.5, -15), -- В сейфе кабинета охраны
-        Vector3.new(55, 10.5, 0),   -- На дальнем сервере
+        Vector3.new(-57.6, 3.92, -14), -- На столе справа от монитора
+        Vector3.new(55, 10.62, 0),   -- На дальнем сервере
     },
     AdditionalLootSpawns = {
-        Vector3.new(40, 1.5, -30),
-        Vector3.new(55, 1.5, -15),
+        Vector3.new(35, 1.5, -30),
+        Vector3.new(60, 1.5, -15),
         Vector3.new(-50, 1.5, -30),
-        Vector3.new(0, 14.5, 35),
-        Vector3.new(20, 2.5, 45),
+        Vector3.new(-8, 15.25, 35),
+        Vector3.new(20, 5.8, 45),
     }
 }
 
