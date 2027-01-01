@@ -20,22 +20,38 @@ local root = {
     SetNetworkOwner = function(_, who) automatic, owner = false, who end,
     SetNetworkOwnershipAuto = function() automatic = true end,
 }
+local taserEquipped = false
+local otherTool = false
 local char = {
-    FindFirstChild = function() return root end,
-    FindFirstChildOfClass = function() return hum end,
+    FindFirstChild = function(_, name)
+        if name == "HumanoidRootPart" then return root end
+        if name == "Taser" and taserEquipped then return {} end
+        return nil
+    end,
+    FindFirstChildOfClass = function(_, class)
+        if class == "Tool" then
+            if taserEquipped or otherTool then return {} end
+            return nil
+        end
+        return hum
+    end,
 }
 root.Parent = char
 local player = {Character = char, GetAttribute = function(_, k) return k == "IsDowned" and not allowed end}
 local anchor = {Anchored = true, IsDescendantOf = function(self) return not self.gone end}
 local target = Vector3.new(100, 0, 0)
 local rejections = 0
+local facility, broadcast = {}, {}
 local effect = {
     FireClient = function(_, recipient, source, _, active)
         assert(recipient == source and active == false)
         rejections += 1
     end,
     OnServerEvent = {Connect = function(_, fn) start = fn end},
-    FireAllClients = function(_, _, _, active) table.insert(events, active) end,
+    FireAllClients = function(_, sender, point, active, character, origin, map)
+        table.insert(events, active)
+        broadcast = {sender, point, character, origin, map}
+    end,
 }
 local run = {Heartbeat = {Connect = function(_, fn) heartbeat = fn end}}
 local service = luau.load(fs.readFile("src/server/GrappleService.luau"), {
@@ -45,7 +61,7 @@ local service = luau.load(fs.readFile("src/server/GrappleService.luau"), {
         Vector3 = Vector3,
         Enum = {RaycastFilterType = {Exclude = 1}, PositionAlignmentMode = {OneAttachment = 1}},
         RaycastParams = {new = function() return {} end},
-        workspace = {FindFirstChild = function() return {} end, Raycast = function() return hit end},
+        workspace = {FindFirstChild = function() return facility end, Raycast = function() return hit end},
         Instance = {new = function(kind)
             local obj = {Destroy = function() destroyed += 1 end}
             if kind == "AlignPosition" then force = obj end
@@ -70,6 +86,12 @@ local function reject(point, label)
 end
 reject(target, "no surface")
 hit = {Position = target, Distance = 100, Instance = anchor}
+taserEquipped = true
+reject(target, "equipped taser blocks grapple")
+taserEquipped = false
+otherTool = true
+reject(target, "other tool occupies hand")
+otherTool = false
 reject("bad", "type")
 reject(Vector3.new(0/0, 0, 0), "nonfinite")
 reject(Vector3.new(101, 0, 0), "outside kit range")
@@ -88,6 +110,8 @@ now += 1
 start(player, target, true)
 check(events[1] and not automatic and owner == nil and not hum.AutoRotate, "server owns pull")
 check(force.MaxVelocity == 85 and force.Position == target and noise == 1, "server kit and target")
+check(broadcast[1] == player and broadcast[2] == hit.Position and broadcast[3] == char, "replicate verified character and impact")
+check(broadcast[4] == root.Position and broadcast[5] == facility, "replicate original segment and map")
 start(player, target, true)
 check(#events == 1, "one active pull")
 start(player, nil, false)
@@ -100,6 +124,11 @@ local function begin()
     start(player, target, true)
     assert(events[#events] == true and not automatic)
 end
+begin()
+taserEquipped = true
+heartbeat()
+check(automatic and hum.AutoRotate and events[#events] == false, "equipping taser releases pull")
+taserEquipped = false
 begin()
 root.AssemblyLinearVelocity = Vector3.new(95, 10, 0)
 service.endRaidPull(player, effect)
@@ -141,4 +170,111 @@ begin()
 start(player, nil, false)
 check(not automatic and owner == previous, "restore manual ownership")
 check(destroyed == noise * 2 and #events == noise * 2, "balanced cleanup")
+
+-- A remote confirmation can arrive after a teleport, still inside maxRange.
+-- These cases must reject before any visual instances are created.
+local fake = {WaitForChild = function(self) return self end}
+local view = luau.load(fs.readFile("src/client/GrappleView.luau"), {
+    environment = {
+        game = {GetService = function() return fake end},
+        workspace = {FindFirstChild = function() return facility end},
+        require = function() return {GrappleDistance = 150, Loadouts = {}} end,
+        Vector3 = Vector3,
+        CFrame = require("@lune/roblox").CFrame,
+        Color3 = require("@lune/roblox").Color3,
+    },
+})()
+root.Position = Vector3.new(10,0,45)
+check(not view.start(player,root,target,Vector3.zero,facility), "off-axis delayed launch")
+root.Position = Vector3.new(10,0,0)
+check(not view.start(player,root,target,Vector3.zero,{}), "stale map confirmation")
 print("Grapple:", checks, "checks passed")
+
+-- Render lifecycle for two visible characters. This does not emulate replication.
+do
+    local roblox = require("@lune/roblox")
+    local fsView = require("@lune/fs")
+    local loader = require("@lune/luau")
+    local scene = roblox.Instance.new("Folder")
+    local roster = {}
+    local render,remove
+    local services = {
+        Players={
+            GetPlayers=function() return roster end,
+            PlayerRemoving={Connect=function(_,fn) remove=fn end},
+        },
+        RunService={BindToRenderStep=function(_,_,_,fn) render=fn end},
+        ReplicatedStorage={WaitForChild=function(self) return self end},
+    }
+    roblox.implementMethod("Model","PivotTo",function() end)
+    local view = loader.load(fsView.readFile("src/client/GrappleView.luau"),{
+        environment={
+            game={GetService=function(_,key) return services[key] end},
+            workspace=scene, Instance=roblox.Instance, Enum=roblox.Enum,
+            Vector3=roblox.Vector3, Color3=roblox.Color3, CFrame=roblox.CFrame,
+            require=function() return {GrappleDistance=90,Loadouts={}} end,
+        },injectGlobals=true,
+    })()
+    view.bind()
+    local function child(class,name,parent)
+        local o=roblox.Instance.new(class)
+        o.Name=name
+        o.Parent=parent
+        return o
+    end
+    for _,hand in {"Right Arm","RightHand"} do
+        local avatar=child("Model","Avatar",scene)
+        child("Part",hand,avatar).Position=roblox.Vector3.zero
+        child("Part","HumanoidRootPart",avatar).Position=roblox.Vector3.zero
+        child("Humanoid","Humanoid",avatar).Health=100
+        table.insert(roster,{Character=avatar,RaidParticipant=true,GetAttribute=function(self,k) return self[k] end})
+    end
+    local function expect(n)
+        render()
+        local counts={GrappleLauncher=0,GrappleMuzzle=0,GrappleHook=0}
+        for _,o in scene:GetDescendants() do
+            if counts[o.Name] then counts[o.Name]+=1 end
+            assert(o.ClassName~="WeldConstraint","stale weld")
+        end
+        for key,value in counts do assert(value==n,key.." count "..value.." expected "..n) end
+    end
+    expect(2)
+    -- The template cache often finishes after the first character has spawned.
+    view.setArt(function(parent,name)
+        return child("MeshPart",name,parent)
+    end)
+    expect(2)
+    for _,name in {"Launcher96","Hook96"} do
+        local count=0
+        for _,o in scene:GetDescendants() do
+            if o.Name==name then count+=1 end
+        end
+        assert(count==2,"failed late upgrade "..name)
+    end
+    for _,p in roster do
+        for i=1,10 do
+            local tool=child("Tool",if i%2==0 then "Taser" else "Other",p.Character)
+            expect(1)
+            assert(view.start(p,p.Character.HumanoidRootPart)==false,"late start while equipped")
+            tool:Destroy()
+            expect(2)
+        end
+        p.IsDowned=true
+        expect(1)
+        p.IsDowned=false
+        expect(2)
+        p.Character.Humanoid.Health=0
+        expect(1)
+        p.Character.Humanoid.Health=100
+        expect(2)
+    end
+    for i=1,5 do
+        for _,p in roster do p.RaidParticipant=false end
+        expect(0)
+        for _,p in roster do p.RaidParticipant=true end
+        expect(2)
+    end
+    while #roster>0 do remove(table.remove(roster)) end
+    expect(0)
+    print("Grapple view: two rigs, 20 switches and five participation cycles passed (mock render)")
+end

@@ -1,0 +1,30 @@
+﻿2026-12-31T11:47:16 [Analytics] RAID_END: Duration=84s | Escaped=0 | Eliminated=4 | RemainingPlayers=4
+2026-12-31T11:48:22 [Analytics] RAID_END: Duration=64s | Escaped=0 | Eliminated=4 | RemainingPlayers=4
+2026-12-31T11:50:09 [Analytics] RAID_END: Duration=64s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:51:11 [Analytics] RAID_END: Duration=60s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:52:17 [Analytics] RAID_END: Duration=64s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:53:24 [Analytics] RAID_END: Duration=64s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:53:53 [Analytics] RAID_END: Duration=53s | Escaped=0 | Eliminated=1 | RemainingPlayers=1
+2026-12-31T11:54:29 [Analytics] RAID_END: Duration=63s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:55:07 [Analytics] RAID_END: Duration=72s | Escaped=0 | Eliminated=1 | RemainingPlayers=1
+2026-12-31T11:55:56 [Analytics] RAID_END: Duration=46s | Escaped=0 | Eliminated=1 | RemainingPlayers=1
+2026-12-31T11:56:38 [Analytics] RAID_END: Duration=41s | Escaped=0 | Eliminated=1 | RemainingPlayers=1
+2026-12-31T11:56:52 [Analytics] RAID_END: Duration=78s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:56:53 DUO95 {"players":2,"guards":3,"loot":15,"detect":31,"remaining":0,"duration":78,"peak":1500,"vault":26}
+2026-12-31T11:57:21 [Analytics] RAID_END: Duration=42s | Escaped=0 | Eliminated=1 | RemainingPlayers=1
+2026-12-31T11:58:23 [Analytics] RAID_END: Duration=88s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:58:23 DUO95 {"players":2,"guards":3,"loot":28,"detect":49,"duration":88,"peak":2000,"remaining":0}
+2026-12-31T11:59:02 [Analytics] PLAYER_ESCAPED: Solo | Time=95s | Loot=$688 | Items=1 | Loadout=Default | Event=Blackout
+2026-12-31T11:59:02 [Analytics] RAID_END: Duration=95s | Escaped=1 | Eliminated=0 | RemainingPlayers=1
+2026-12-31T11:59:25 [Analytics] RAID_END: Duration=60s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T11:59:26 DUO95 {"players":2,"guards":3,"loot":13,"detect":20,"remaining":0,"duration":60,"peak":850,"vault":21}
+2026-12-31T12:02:00 [Analytics] RAID_END: Duration=95s | Escaped=0 | Eliminated=4 | RemainingPlayers=4
+2026-12-31T12:02:00 DUO95 {"players":4,"guards":3,"loot":3,"detect":42,"remaining":0,"duration":95,"peak":950,"zone":90}
+2026-12-31T12:03:25 [Analytics] RAID_END: Duration=83s | Escaped=0 | Eliminated=4 | RemainingPlayers=4
+2026-12-31T12:03:26 DUO95 {"players":4,"guards":3,"loot":3,"detect":5,"remaining":0,"duration":83,"peak":550,"vault":15}
+2026-12-31T12:05:29 [Analytics] RAID_END: Duration=84s | Escaped=0 | Eliminated=2 | RemainingPlayers=2
+2026-12-31T12:05:29 DUO95 {"players":2,"guards":3,"loot":3,"detect":40,"remaining":0,"duration":84,"peak":950,"escapedPlayers":[]}
+2026-12-31T12:07:34 [Analytics] PLAYER_ESCAPED: Player1 | Time=95s | Loot=$2760 | Items=2 | Loadout=Default | Event=None
+2026-12-31T12:07:34 [Analytics] PLAYER_ESCAPED: Player2 | Time=95s | Loot=$0 | Items=0 | Loadout=Default | Event=None
+2026-12-31T12:07:34 [Analytics] RAID_END: Duration=95s | Escaped=2 | Eliminated=0 | RemainingPlayers=2
+2026-12-31T12:07:35 DUO95 {"players":2,"guards":3,"loot":3,"zone":90,"remaining":0,"duration":95,"peak":2400,"escapedPlayers":{"Player2":true,"Player1":true}}

@@ -1,0 +1,6 @@
+﻿2026-12-31T23:06:48.644Z,9.644262,2f34,6,Warning [FLog::CreatorWarning] Warning: [DataService] Studio session is running without DataStore persistence (session-only memory).
+2026-12-31T23:06:49.657Z,10.657464,9994,6,Warning [FLog::CreatorWarning] Warning: [DataService] Studio session is running without DataStore persistence (session-only memory).
+2026-12-31T23:06:51.993Z,12.993789,0c38,6,Info [FLog::CreatorOutput] [Analytics] RAID_START: Players=2 | NightEvent=ThickFog
+2026-12-31T23:08:27.758Z,108.758011,2f34,6,Info [FLog::CreatorOutput] [Analytics] PLAYER_ESCAPED: Player1 | Time=95s | Loot=$0 | Items=0 | Loadout=Default | Event=ThickFog
+2026-12-31T23:08:28.015Z,109.015549,0c38,6,Info [FLog::CreatorOutput] [Analytics] PLAYER_ESCAPED: Player2 | Time=96s | Loot=$0 | Items=0 | Loadout=Default | Event=ThickFog
+2026-12-31T23:08:28.015Z,109.015549,0c38,6,Info [FLog::CreatorOutput] [Analytics] RAID_END: Duration=96s | Escaped=2 | Eliminated=0 | RemainingPlayers=2

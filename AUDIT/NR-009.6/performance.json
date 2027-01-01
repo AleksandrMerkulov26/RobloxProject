@@ -1,0 +1,184 @@
+{
+  "columns": [
+    "frames",
+    "p50_ms",
+    "p95_ms",
+    "p99_ms",
+    "Studio_MB",
+    "meshParts",
+    "lights",
+    "workspaceDescendants",
+    "loader",
+    "phase"
+  ],
+  "seconds": 60,
+  "quality": 10,
+  "cameras": [
+    [
+      0,
+      5,
+      -135,
+      0,
+      5,
+      -95
+    ],
+    [
+      -10,
+      5,
+      -45,
+      -11,
+      5,
+      0
+    ],
+    [
+      87,
+      5,
+      -73,
+      87,
+      5,
+      -98
+    ],
+    [
+      -59,
+      18,
+      -55,
+      -62,
+      16,
+      -74
+    ],
+    [
+      97,
+      5,
+      30,
+      98,
+      5,
+      59
+    ],
+    [
+      -61,
+      5,
+      101,
+      -92,
+      5,
+      106
+    ]
+  ],
+  "before": [
+    [
+      8637,
+      6.978999823331833,
+      8.135199546813965,
+      8.717900142073631,
+      3273.83984375,
+      211,
+      86,
+      1597,
+      {
+        "WorkshopMs": 1693,
+        "TruckMode": "EditableImage",
+        "Templates": 75,
+        "DecodeMs": 2852,
+        "ReadyMs": 2861,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ],
+    [
+      8639,
+      6.987500004470348,
+      8.10999982059002,
+      8.638699539005756,
+      3322.33203125,
+      211,
+      86,
+      1597,
+      {
+        "WorkshopMs": 1772,
+        "TruckMode": "EditableImage",
+        "Templates": 75,
+        "DecodeMs": 2898,
+        "ReadyMs": 2908,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ],
+    [
+      8636,
+      6.983200088143349,
+      8.12199991196394,
+      8.658199571073055,
+      3395.37109375,
+      211,
+      86,
+      1597,
+      {
+        "WorkshopMs": 1740,
+        "TruckMode": "EditableImage",
+        "Templates": 75,
+        "DecodeMs": 2898,
+        "ReadyMs": 2899,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ]
+  ],
+  "after": [
+    [
+      8634,
+      6.978699937462807,
+      8.13950039446354,
+      8.74869991093874,
+      3562.52734375,
+      300,
+      104,
+      1776,
+      {
+        "WorkshopMs": 1660,
+        "TruckMode": "EditableImage",
+        "Templates": 102,
+        "DecodeMs": 3207,
+        "ReadyMs": 3219,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ],
+    [
+      8634,
+      6.983499974012375,
+      8.113699965178967,
+      8.71140044182539,
+      3552.98046875,
+      300,
+      104,
+      1776,
+      {
+        "WorkshopMs": 1701,
+        "TruckMode": "EditableImage",
+        "Templates": 102,
+        "DecodeMs": 3264,
+        "ReadyMs": 3276,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ],
+    [
+      8634,
+      6.985799875110388,
+      8.13130009919405,
+      8.758299984037876,
+      3607.41015625,
+      300,
+      104,
+      1776,
+      {
+        "WorkshopMs": 1720,
+        "TruckMode": "EditableImage",
+        "Templates": 102,
+        "DecodeMs": 3304,
+        "ReadyMs": 3316,
+        "DepotTextured": true
+      },
+      "LootPhase"
+    ]
+  ]
+}

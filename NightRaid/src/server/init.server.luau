@@ -218,6 +218,11 @@ local function AllocateHideoutSlot(player: Player): number
     return slot
 end
 
+local function inWarehouse(): boolean
+    local facility=workspace:FindFirstChild("HeistFacility")
+    return facility~=nil and facility:HasTag("WarehouseSlice")
+end
+
 local function handlePlayerElimination(player: Player, hrpPosition: Vector3)
     local character = player.Character
     if character and handledDeathCharacters[character] then return end
@@ -247,6 +252,8 @@ local function handlePlayerElimination(player: Player, hrpPosition: Vector3)
     LootService.HandlePlayerDeath(player, hrpPosition, shouldDrop)
 
     task.delay(2, function()
+        -- The lobby can already have replaced this character and started another raid.
+        if player.Character~=character and activeRaider(player) and inWarehouse() then return end
         if player.Parent == Players then
             loadCharacterForPlayer(player)
         end
@@ -377,9 +384,15 @@ local function InitPlayer(player: Player)
     player.CharacterAdded:Connect(function(char: Model)
         departingPosition[player] = nil
         task.wait(0.2)
+        if char~=player.Character then return end
         CosmeticsService.ApplyCosmetics(player)
         if not activeRaider(player) then
             char:PivotTo(getHideoutSpawn(player))
+        elseif inWarehouse() then
+            -- RoundController owns placement. Preserve a spawn that has already happened.
+            if not char:GetAttribute("WarehouseEntry") then
+                char:PivotTo(CFrame.lookAt(Vector3.new(0,3,-135),Vector3.new(0,3,-95)))
+            end
         else
             char:PivotTo(CFrame.new(0, 3, -65))
         end
@@ -528,26 +541,7 @@ Remotes.FireTaser.OnServerEvent:Connect(function(player: Player, targetPos: any)
     rayParams.FilterDescendantsInstances = { char :: Instance }
     local hit = workspace:Raycast(hrp.Position, direction, rayParams)
 
-    local stunnedTarget = false
-    if hit and hit.Instance then
-        local guard = workspace:FindFirstChild("GuardNPC")
-        if guard and guard.PrimaryPart and hit.Instance:IsDescendantOf(guard) then
-            stunnedTarget = true
-        else
-            local securityFolder = workspace:FindFirstChild("SecurityEntities")
-            if securityFolder then
-                for _, entity in securityFolder:GetChildren() do
-                    if entity.Name == "PatrolDog" and hit.Instance:IsDescendantOf(entity) then
-                        stunnedTarget = true
-                        break
-                    end
-                end
-            end
-        end
-    end
-
-    if stunnedTarget then
-        GuardAI.Stun(5.0)
+    if hit and GuardAI.Stun(hit.Instance) then
         local inv = LootService.GetInventory(player)
         if inv then
             Remotes.InventoryUpdated:FireClient(player, inv, { Key = "TaserStunSuccess" })

@@ -136,6 +136,13 @@ local function BuildRaidMap(mapConfig: MapConfig)
     raidEpoch += 1
     local expectedEpoch = raidEpoch
     currentMapConfig = mapConfig
+    -- Establish fill before player placement, independent of client mesh decode.
+    if mapConfig.Id == "Warehouse" then
+        Lighting.Ambient = Color3.fromRGB(40, 44, 54)
+        Lighting.OutdoorAmbient = Color3.fromRGB(37, 41, 52)
+        Lighting.FogStart = 44
+        Lighting.FogEnd = 215
+    end
     roundVaultUnlocked = false
     activeLootPositions = MapBuilder.BuildMap(mapConfig, function(doorPosition: Vector3, player: Player, withKeycard: boolean)
         roundVaultUnlocked = true
@@ -177,6 +184,11 @@ local function ApplyNightEvent(event: any)
     activeNightEvent = event
     Remotes.CurrentNightEvent.Value = event.Name
 
+    if event.Darkness or event.HeavyFog then
+        Lighting.FogStart = 30
+        Lighting.Ambient = BASE_AMBIENT
+        Lighting.OutdoorAmbient = BASE_OUTDOOR_AMBIENT
+    end
     if event.Darkness then
         Lighting.Ambient = Color3.fromRGB(8, 9, 12)
         Lighting.OutdoorAmbient = Color3.fromRGB(8, 9, 12)
@@ -186,6 +198,11 @@ local function ApplyNightEvent(event: any)
         Lighting.FogStart = 10
         Lighting.FogEnd = 65
         Lighting.FogColor = Color3.fromRGB(25, 25, 30)
+        if currentMapConfig.Id=="Warehouse" then
+            Lighting.Ambient=Color3.fromRGB(53,59,68)
+            Lighting.OutdoorAmbient=Color3.fromRGB(47,54,63)
+            Lighting.FogColor=Color3.fromRGB(48,56,68)
+        end
     end
 
     for player in raidParticipants do
@@ -198,6 +215,8 @@ local function ClearNightEvent()
     Remotes.CurrentNightEvent.Value = ""
     Lighting.Ambient = BASE_AMBIENT
     Lighting.OutdoorAmbient = BASE_OUTDOOR_AMBIENT
+    Lighting.FogStart = 30
+    Lighting.FogColor = Color3.fromRGB(10, 10, 15)
     Lighting.FogEnd = BASE_FOG_END
     SetFacilityLampsEnabled(true)
 end
@@ -332,7 +351,13 @@ function RoundController.StartGameLoop()
             for player, _ in raidParticipants do
                 if player.Parent == Players then
                     if player.Character then
-                        player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+                        if selectedMap.Id == "Warehouse" then
+                            local start = Vector3.new(math.random(-6, 6), 3, -135)
+                            player.Character:SetAttribute("WarehouseEntry",true)
+                            player.Character:PivotTo(CFrame.lookAt(start, Vector3.new(0, 3, -95)))
+                        else
+                            player.Character:PivotTo(CFrame.new(Vector3.new(math.random(-15, 15), 3, -math.floor(selectedMap.FloorSize.Z / 2) + 15)))
+                        end
                     end
                     Remotes.InventoryUpdated:FireClient(player, {}, {
                         Key = "MapAnnounce",
@@ -351,7 +376,10 @@ function RoundController.StartGameLoop()
             for _, pos in activeLootPositions do
                 local baseItem = Config.LootTable[math.random(1, #Config.LootTable)]
                 local item = NightEvents.ScaleLootValue(baseItem, nightEvent.LootValueMultiplier)
-                local offset = Vector3.new(math.random(-3, 3), 0, math.random(-3, 3))
+                -- Warehouse shelf loads and vault slots have narrow, individually
+                -- reserved landing surfaces. Leave their edge clearance intact.
+                local spread = if selectedMap.Id == "Warehouse" then 1 else 3
+                local offset = Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
                 LootService.SpawnLootItem(item, clearLootPosition(pos + offset, lootParams))
             end
 
@@ -382,6 +410,13 @@ function RoundController.StartGameLoop()
             local guardSpawn = selectedMap.GuardSpawns[1] or Vector3.new(-15, 3, -15)
             local adaptedWaypoints = LearningGuardService.GetAdaptiveWaypoints(selectedMap.GuardWaypoints or {})
             local guardModel = GuardAI.SpawnGuard(guardSpawn, adaptedWaypoints)
+            if selectedMap.Id == "Warehouse" then
+                -- Keep the adaptive lead in the replay. The other patrols stay on local loops.
+                local routes = require(script.Parent:WaitForChild("WarehousePatrols"))(selectedMap.GuardWaypoints)
+                for _, points in routes do
+                    GuardAI.SpawnGuard(points[#points], points)
+                end
+            end
             GuardAI.SpawnPatrolDog(guardSpawn + Vector3.new(10, 0, 10))
 
             if selectedMap.Cameras then

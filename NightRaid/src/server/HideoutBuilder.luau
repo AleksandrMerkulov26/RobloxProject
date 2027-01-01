@@ -120,6 +120,9 @@ local function addZone(parent: Instance, name: string, title: string, center: Ve
     stationPrompt.MaxActivationDistance = 10
     stationPrompt.RequiresLineOfSight = false
     stationPrompt.Parent = console
+    if stationType == "Workshop" then
+        zone.Workbench:AddTag("WorkshopSlice")
+    end
 
     return zone, stationPrompt
 end

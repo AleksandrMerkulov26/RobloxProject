@@ -54,7 +54,7 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
         local char = player.Character
         local root = char and char:FindFirstChild("HumanoidRootPart")
         local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if not char or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
+        if not char or char:FindFirstChildOfClass("Tool") or not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then return end
         local kit = loadoutFor(player)
         local delta = target - root.Position
         local distance = delta.Magnitude
@@ -89,7 +89,9 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
             direction = delta.Unit, autoRotate = hum.AutoRotate, automatic = automatic, owner = owner,
         }
         hum.AutoRotate = false
-        effect:FireAllClients(player, hit.Position, true)
+        -- Replicate the verified segment, including the exact raid instance. A late
+        -- confirmation must never draw from a respawn or the next map's character.
+        effect:FireAllClients(player, hit.Position, true, char, root.Position, map)
         noise(root.Position, 40)
     end
 
@@ -119,6 +121,7 @@ function GrappleService.bind(effect: RemoteEvent, allowed: (Player) -> boolean,
                 pull.lastProgress = now
             end
             if not allowed(player) or not player.Character or root.Parent ~= player.Character
+                or player.Character:FindFirstChildOfClass("Tool")
                 or pull.hum.Health <= 0 or not pull.anchor:IsDescendantOf(workspace)
                 or now - pull.started >= 1.8 or now - pull.lastProgress > 0.4 or not root:CanSetNetworkOwnership()
                 or root:GetNetworkOwner() ~= nil then

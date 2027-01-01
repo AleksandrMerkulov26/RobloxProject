@@ -1,0 +1,37 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NightRaid · Warehouse 07</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dce1e8;color:#18263c;font:16px/1.4 'Segoe UI',sans-serif}
+section{margin:22px auto;background:#fff;max-width:1000px;padding:4%;box-shadow:0 6px 21px #1a2c4117}
+header,footer{display:flex;justify-content:space-between;font-size:13px;font-weight:700;letter-spacing:1.6px}
+header{border-top:6px solid #fc7017;padding-top:12px}h1{font-size:clamp(28px,5vw,47px);line-height:1.08;letter-spacing:-1.4px;margin:22px 0 12px}
+h2{font-size:22px;margin:18px 0 6px}p{margin:6px 0 14px}em{color:#a0390a;font-style:normal}
+figure{margin:12px 0}img{display:block;width:100%;border-radius:4px}figcaption,footer{font-size:13px;color:#51627a;margin:5px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}footer{margin-top:20px;border-top:1px solid #bdc9d7;padding-top:10px}
+aside{background:#edf1f7;padding:15px 20px;border-left:4px solid #fc7017}a{color:#254973}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:9px 5px;border-bottom:1px solid #cbd4df;vertical-align:top}td:first-child{width:127px;font-weight:bold}
+@media(max-width:620px){.grid{grid-template-columns:1fr}header,footer{font-size:10px}}
+@page{size:A4;margin:0}
+@media print{body{background:white;font-size:10.7pt;print-color-adjust:exact}section{margin:0;padding:13mm;box-shadow:none;break-after:page}section:last-child{break-after:auto}h1{font-size:30pt}h2{font-size:15pt}td{font-size:10pt;padding:7px 4px}footer,header{font-size:9pt}}
+</style>
+<section><header><span>NIGHTRAID &nbsp; / &nbsp; NR-009.4</span><em>ВИЗУАЛЬНОЕ РЕВЬЮ &nbsp; 01</em></header>
+<h1>Рефрижератор 07</h1>
+<p>Warehouse &nbsp; / &nbsp; Прототип в стиле Detailed Low Poly &nbsp; / &nbsp; 31 декабря 2026</p>
+<figure><img alt="Оранжевая кабина, две полосы и эмблема гор" src="../../art/NR-009.4/Front.png"><figcaption>Blender 5.3.1 · вид спереди и сбоку · студийный свет</figcaption></figure>
+<aside><b>Требуется проверка в Roblox Studio.</b> В прототипе 4 632 треугольника, один материал и цветовой атлас 1 024 × 1 024. Габариты в игре составляют 8,96 × 9,99 × 22,22 stud.</aside>
+<h2>Сопоставление с концептом № 2</h2>
+<p>Сохранены трёхосный силуэт, оранжевая кабина, белый фургон, синее стекло и двойная полоса. У прототипа более вертикальная кабина, короче капот и проще отражения. На дверях и колёсах нужно проверить читаемость мелких деталей ночью.</p>
+<p>Источник концепта — изображение из задания владельца. Отдельный файл референса в проекте отсутствует.</p>
+<footer><span>ART &nbsp; / &nbsp; WAREHOUSE_TRUCK_A</span><span>01 / 02</span></footer></section>
+<section><header><span>NIGHTRAID &nbsp; / &nbsp; NR-009.4</span><em>ПРОВЕРКА &nbsp; 02</em></header>
+<h1>Что видно в игре</h1>
+<div class="grid"><figure><img src="screenshots/01-archive-009.3.jpg" alt="Старая модель"><figcaption>Roblox Studio · архив NR-009.3 · FinalDock</figcaption></figure><div><h2>Новый кадр отсутствует</h2><p>Studio завершилась до подключения MCP. Сравнение при одинаковой камере и свете пока невозможно. Для приёмки нужны 16 новых кадров.</p></div></div>
+<div class="grid"><figure><img src="../../art/NR-009.4/Rear.png" alt="Задние двери"><figcaption>Blender · двери, запоры и фонари</figcaption></figure><figure><img src="../../art/NR-009.4/Deck.png" alt="Вид сверху"><figcaption>Blender · крыша и верхний ракурс</figcaption></figure></div>
+<table>
+<tr><td>PASS</td><td>FBX повторно импортирован. 2 804 вершины, 2 094 UV-острова. Прирост к старой модели составляет 2 824 треугольника.</td></tr>
+<tr><td>PASS</td><td>Selene без ошибок, 171 предупреждение. Семь наборов Lune и три сборки Rojo. Проверены 20 переключений Tool и 12 решений маршрута без физики.</td></tr>
+<tr><td>FAIL</td><td>Локальный запуск Studio завершился с дампом. Причина не установлена.</td></tr>
+<tr><td>BLOCKED</td><td>Два клиента, скриншоты и отправка коммитов. GitHub Actions № 198 прошёл для исходной версии 4554a19.</td></tr>
+<tr><td>NOT TESTED</td><td>Живые погони, свет пяти режимов, пять рейдов, мобильные устройства, три прогона по 60 секунд, память и время кадра.</td></tr>
+</table>
+<footer><a href="README.md">ПРОТОКОЛ</a><a href="../../art/NR-009.4/ART_STANDARD.md">ИМПОРТ И МАТЕРИАЛЫ</a><span>02 / 02</span></footer></section></html>

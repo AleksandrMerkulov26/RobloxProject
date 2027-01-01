@@ -152,6 +152,19 @@ function LootService.SpawnLootItem(lootData: ItemData, spawnPosition: Vector3)
                 math.clamp(localPos.Z, -halfSize.Z, halfSize.Z)
             )
             distance = (localPos - clamped).Magnitude
+            -- A nearby prompt must not transfer vault loot through a wall or the roof.
+            local facility = workspace:FindFirstChild("HeistFacility")
+            local pos = itemPart.Position
+            if facility and facility:HasTag("WarehouseSlice")
+                and pos.X > 50 and pos.X < 70 and pos.Z > -40 and pos.Z < -20 and pos.Y < 13 then
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Include
+                params.FilterDescendantsInstances = {facility}
+                params.RespectCanCollide = true
+                if workspace:Raycast(hrp.Position, pos - hrp.Position, params) then
+                    return
+                end
+            end
         end
 
         local isParticipant = isRaidParticipantFn(player)

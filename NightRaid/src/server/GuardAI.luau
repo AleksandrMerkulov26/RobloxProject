@@ -1,4 +1,5 @@
 --!strict
+local warehouseRoute = require(script.Parent:WaitForChild("WarehouseRoute"))
 local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,10 +31,10 @@ else
     securityContainer = folder
 end
 
-local guardStunnedUntil = 0
-local guardAlertUntil = 0
+local stun = require(script.Parent:WaitForChild("SecurityStun"))
+local guards: {Model} = {}
 local currentSuspiciousNoise: { Position: Vector3, Radius: number, Timestamp: number }? = nil
-local activeGuardModel: Model? = nil
+
 
 local isPlayerEliminatedFn: ((player: Player) -> boolean)?
 local getActiveNightEventFn: (() -> any)?
@@ -57,25 +58,22 @@ function GuardAI.RegisterNoise(position: Vector3, radius: number)
     }
 end
 
-function GuardAI.Stun(duration: number)
-    guardStunnedUntil = os.clock() + duration
-    currentSuspiciousNoise = nil
+function GuardAI.Stun(hit: Instance): boolean
+    return stun.apply(hit, guards, securityContainer, os.clock())
 end
 
 function GuardAI.GetGuardModel(): Model?
-    return activeGuardModel
+    return guards[1]
 end
 
 function GuardAI.ClearAllEntities()
     if securityContainer then
         securityContainer:ClearAllChildren()
     end
-    local oldGuard = workspace:FindFirstChild("GuardNPC")
-    if oldGuard then oldGuard:Destroy() end
-
-    activeGuardModel = nil
-    guardAlertUntil = 0
-    guardStunnedUntil = 0
+    for _, guard in guards do
+        guard:Destroy()
+    end
+    table.clear(guards)
     currentSuspiciousNoise = nil
 end
 
@@ -227,6 +225,18 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
     model.Parent = securityContainer or workspace
 
     task.spawn(function()
+        -- Recheck after navigation yields. Only solid Warehouse geometry occludes the dog.
+        local facility=workspace:FindFirstChild("HeistFacility")
+        local warehouse=facility and facility:HasTag("WarehouseSlice")
+        local walls=RaycastParams.new()
+        walls.FilterType=Enum.RaycastFilterType.Include
+        walls.RespectCanCollide=true
+        if facility then
+            walls.FilterDescendantsInstances={facility}
+        end
+        local function visible(target: BasePart): boolean
+            return not warehouse or workspace:Raycast(root.Position,target.Position-root.Position,walls)==nil
+        end
         local lastDogPathComputeTime = 0
         local cachedDogWaypoints: { PathWaypoint } = {}
         local dogWaypointIndex = 2
@@ -286,7 +296,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
         while model.Parent and humanoid.Health > 0 do
             task.wait(0.2)
 
-            if os.clock() < guardStunnedUntil then
+            if stun.active(model, os.clock()) then
                 humanoid.WalkSpeed = 0
                 continue
             end
@@ -311,7 +321,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 if hrp and hum and hum.Health > 0
                     and not (isPlayerEliminatedFn and isPlayerEliminatedFn(player))
                     and player:GetAttribute("IsDowned") ~= true then
-                    if (hrp.Position - root.Position).Magnitude <= 20 then
+                    if (hrp.Position - root.Position).Magnitude <= 20 and visible(hrp) then
                         targetPlayerRoot = hrp
                         break
                     end
@@ -322,7 +332,7 @@ function GuardAI.SpawnPatrolDog(spawnPos: Vector3): Model
                 -- Погоня и укус
                 humanoid.WalkSpeed = 23
                 DogNavigateTo(targetPlayerRoot.Position)
-                if (targetPlayerRoot.Position - root.Position).Magnitude <= 5 then
+                if (targetPlayerRoot.Position - root.Position).Magnitude <= 5 and visible(targetPlayerRoot) then
                     local targetHum = targetPlayerRoot.Parent and targetPlayerRoot.Parent:FindFirstChildOfClass("Humanoid")
                     if targetHum then
                         if applyPlayerDamageFn then
@@ -358,9 +368,8 @@ end
 -- 3. ОСНОВНОЙ ОХРАННИК (GuardNPC)
 -- ========================================================
 function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): Model
-    local oldGuard = workspace:FindFirstChild("GuardNPC")
-    if oldGuard then oldGuard:Destroy() end
-    guardAlertUntil = 0
+    local guardAlertUntil = 0
+    local heardNoise = nil
 
     local model = Instance.new("Model")
     model.Name = "GuardNPC"
@@ -394,7 +403,8 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     local bb = Instance.new("BillboardGui")
     bb.Size = UDim2.new(0, 140, 0, 30)
     bb.StudsOffset = Vector3.new(0, 3.2, 0)
-    bb.AlwaysOnTop = true
+    bb.AlwaysOnTop = false
+    bb.MaxDistance = 48
     bb.Parent = head
 
     local statusLabel = Instance.new("TextLabel")
@@ -422,7 +432,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     humanoid.Parent = model
 
     model.Parent = workspace
-    activeGuardModel = model
+    table.insert(guards, model)
 
     local waypoints = customWaypoints or {
         Vector3.new(-45, 3, -45),
@@ -444,9 +454,28 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
     local currentPathWaypointIndex = 2
     local cachedPathTarget: Vector3? = nil
 
+    local facility = workspace:FindFirstChild("HeistFacility")
+    local warehouse = facility ~= nil and facility:HasTag("WarehouseSlice")
+    local investigateUntil = 0
+    local samplePosition = root.Position
+    local lastProgress = os.clock()
     local function NavigateTo(dest: Vector3)
+        local now = os.clock()
+        local stalled = warehouse and now-lastProgress > 1.15
+        if (root.Position-samplePosition).Magnitude > 1.25 then
+            samplePosition = root.Position
+            lastProgress = now
+            stalled = false
+        end
+        local onFlight = false
+        if warehouse then
+            dest,onFlight = warehouseRoute(root.Position,dest)
+        end
         local offset = dest - root.Position
-        if offset.Magnitude <= 6 then
+        local stairs = warehouse and (math.abs(offset.Y) > 3 or root.Position.Y > 7)
+        if not stalled and (onFlight or (offset.Magnitude <= 6 and math.abs(offset.Y) <= 3)) then
+            cachedPathTarget = nil
+            cachedPathWaypoints = {}
             humanoid:MoveTo(dest)
             return
         end
@@ -456,35 +485,46 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
         rayParams.FilterType = Enum.RaycastFilterType.Exclude
         local hit = workspace:Raycast(root.Position, offset, rayParams)
 
-        if not hit or (hit.Position - dest).Magnitude <= 4 then
+        if not stalled and not stairs and (not hit or (hit.Position - dest).Magnitude <= 4) then
             humanoid:MoveTo(dest)
             cachedPathTarget = nil
             cachedPathWaypoints = {}
         else
-            local now = os.clock()
             local elapsedSinceCompute = now - lastPathComputeTime
             local targetMoved = not cachedPathTarget or (cachedPathTarget - dest).Magnitude > 6
-            if (targetMoved and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
+            if not cachedPathTarget or ((targetMoved or stalled or #cachedPathWaypoints == 0) and elapsedSinceCompute >= 0.75) or elapsedSinceCompute > 2.0 then
                 lastPathComputeTime = now
                 cachedPathTarget = dest
                 currentPathWaypointIndex = 2
-                local path = PathfindingService:CreatePath({ AgentRadius = 2.5, AgentHeight = 5, AgentCanJump = false })
+                if game:GetService("RunService"):IsStudio() then
+                    model:SetAttribute("PathRequests",(model:GetAttribute("PathRequests") or 0)+1)
+                end
+                local path = PathfindingService:CreatePath({ AgentRadius = if warehouse then 2 else 2.5, AgentHeight = 5, AgentCanJump = false, WaypointSpacing = 4 })
                 local success = pcall(function() path:ComputeAsync(root.Position, dest) end)
+                if not model.Parent or not root.Parent then
+                    path:Destroy()
+                    return
+                end
                 if success and path.Status == Enum.PathStatus.Success then
                     cachedPathWaypoints = path:GetWaypoints()
                 else
                     cachedPathWaypoints = {}
                 end
+                path:Destroy()
             end
 
             if #cachedPathWaypoints >= currentPathWaypointIndex then
                 local nextPoint = cachedPathWaypoints[currentPathWaypointIndex]
                 humanoid:MoveTo(nextPoint.Position)
-                if (root.Position - nextPoint.Position).Magnitude <= 4 then
+                local gap = root.Position - nextPoint.Position
+                if math.abs(gap.Y) <= 4 and Vector3.new(gap.X,0,gap.Z).Magnitude <= 2.4 then
                     currentPathWaypointIndex += 1
                 end
-            else
+            elseif not stairs or offset.Magnitude < 5 then
                 humanoid:MoveTo(dest)
+            else
+                -- Do not walk off a ledge when the navigation mesh isn't ready.
+                humanoid:MoveTo(root.Position)
             end
         end
     end
@@ -493,7 +533,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
         while model.Parent and humanoid.Health > 0 do
             task.wait(0.15)
 
-            if os.clock() < guardStunnedUntil then
+            if stun.active(model, os.clock()) then
                 statusLabel.Text = "[STUNNED]"
                 statusLabel.TextColor3 = Color3.fromRGB(0, 220, 255)
                 light.Color = Color3.fromRGB(0, 180, 255)
@@ -579,7 +619,12 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                 local targetRoot = targetChar:FindFirstChild("HumanoidRootPart") :: BasePart?
                 if targetRoot then
                     NavigateTo(targetRoot.Position)
-                    if (targetRoot.Position - root.Position).Magnitude <= 5 then
+                    -- ComputeAsync may yield while a door closes or the target changes floor.
+                    local delta=targetRoot.Position-root.Position
+                    local sight=RaycastParams.new()
+                    sight.FilterDescendantsInstances={model,targetChar,smokesContainer}
+                    if targetRoot.Parent==targetChar and model.Parent and delta.Magnitude<=5
+                        and not stun.active(model,os.clock()) and not workspace:Raycast(root.Position,delta,sight) then
                         local targetHumanoid = targetChar:FindFirstChildOfClass("Humanoid")
                         if targetHumanoid then
                             if applyPlayerDamageFn then
@@ -597,13 +642,14 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     searchStartedAt = os.clock()
                 end
 
-                if currentState ~= "Search" and currentSuspiciousNoise
+                if currentState ~= "Search" and currentSuspiciousNoise and currentSuspiciousNoise ~= heardNoise
                     and (os.clock() - currentSuspiciousNoise.Timestamp) < 6
                     and LootLogic.IsNoiseAudible(root.Position, currentSuspiciousNoise.Position, currentSuspiciousNoise.Radius) then
                     guardAlertUntil = math.max(guardAlertUntil, os.clock() + 12)
                     currentState = "Investigate"
                     investigateTarget = currentSuspiciousNoise.Position
-                    currentSuspiciousNoise = nil
+                    heardNoise = currentSuspiciousNoise
+                    investigateUntil = os.clock()+15
                 end
 
                 if currentState == "Search" and lastKnownPlayerPosition then
@@ -612,6 +658,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     light.Color = isAlerted and Color3.fromRGB(255, 70, 20) or Color3.fromRGB(255, 200, 20)
                     humanoid.WalkSpeed = awareness.SearchSpeed
                     local searchElapsed = os.clock() - (searchStartedAt or os.clock())
+                    local searchLimit = if warehouse and lastKnownPlayerPosition.Y > 8 then 24 else SEARCH_DURATION
                     if (root.Position - lastKnownPlayerPosition).Magnitude <= 8 then
                         if searchElapsed < SEARCH_DURATION then
                             root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, searchElapsed * math.rad(100), 0)
@@ -622,7 +669,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                         end
                     else
                         NavigateTo(lastKnownPlayerPosition)
-                        if searchElapsed >= SEARCH_DURATION then
+                        if searchElapsed >= searchLimit then
                             currentState = "Patrol"
                             lastKnownPlayerPosition = nil
                             searchStartedAt = nil
@@ -634,7 +681,7 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     light.Color = isAlerted and Color3.fromRGB(255, 70, 20) or Color3.fromRGB(255, 220, 30)
                     humanoid.WalkSpeed = awareness.InvestigateSpeed
                     NavigateTo(investigateTarget)
-                    if (root.Position - investigateTarget).Magnitude <= 8 then
+                    if (root.Position - investigateTarget).Magnitude <= 8 or (warehouse and os.clock() >= investigateUntil) then
                         task.wait(0.8)
                         currentState = "Patrol"
                         investigateTarget = nil
@@ -647,7 +694,11 @@ function GuardAI.SpawnGuard(spawnPos: Vector3, customWaypoints: { Vector3 }?): M
                     humanoid.WalkSpeed = awareness.PatrolSpeed
                     local dest = waypoints[currentWaypointIndex]
                     NavigateTo(dest)
-                    if (root.Position - dest).Magnitude <= 7 then
+                    local tolerance = if warehouse and dest.Z == -65 then 3 else 7
+                    -- A blocked aisle must not pin the patrol to one unreachable checkpoint.
+                    if (root.Position - dest).Magnitude <= tolerance or (warehouse and os.clock()-lastProgress>6) then
+                        lastProgress=os.clock()
+                        cachedPathTarget=nil
                         currentWaypointIndex = (currentWaypointIndex % #waypoints) + 1
                         task.wait(0.5)
                     end

@@ -56,6 +56,7 @@ export type MapConfig = {
     Name: string,
     FloorSize: Vector3,
     RoofY: number?,
+    PillarHeight: number?,
     Walls: { PartConfig },
     Pillars: { Vector3 },
     Beams: { PartConfig },
@@ -92,73 +93,78 @@ mapRegistry["Warehouse"] = {
     Id = "Warehouse",
     NameKey = "Map_Warehouse_Name",
     Name = Locale.Get("Map_Warehouse_Name"),
-    FloorSize = Vector3.new(160, 10, 160),
-    RoofY = 33,
+    FloorSize = Vector3.new(300, 10, 300),
+    RoofY = 61, -- The two-stud roof starts at Y = 60.
+    PillarHeight = 60,
     Walls = {
-        -- Внешний периметр
-        { Name = "WallNorth", Size = Vector3.new(160, 32, 4), Position = Vector3.new(0, 16, -80), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallSouth", Size = Vector3.new(160, 32, 4), Position = Vector3.new(0, 16, 80), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallWest", Size = Vector3.new(4, 32, 160), Position = Vector3.new(-80, 16, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
-        { Name = "WallEast", Size = Vector3.new(4, 32, 160), Position = Vector3.new(80, 16, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        -- Inner faces at ±150. The four-stud walls sit outside the floor.
+        { Name = "WallNorth", Size = Vector3.new(308, 60, 4), Position = Vector3.new(0, 30, -152), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallSouth", Size = Vector3.new(308, 60, 4), Position = Vector3.new(0, 30, 152), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallWest", Size = Vector3.new(4, 60, 300), Position = Vector3.new(-152, 30, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
+        { Name = "WallEast", Size = Vector3.new(4, 60, 300), Position = Vector3.new(152, 30, 0), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
 
-        -- Офис диспетчера / охраны на возвышении (Security Office)
-        { Name = "OfficeFloor", Size = Vector3.new(28, 1, 22), Position = Vector3.new(-60, 12, -65), Color = Color3.fromRGB(55, 60, 70), Material = Enum.Material.Metal },
-        { Name = "OfficeWallS", Size = Vector3.new(28, 12, 1), Position = Vector3.new(-60, 18, -54), Color = Color3.fromRGB(60, 65, 75), Material = Enum.Material.Concrete },
-        { Name = "OfficeWallE", Size = Vector3.new(1, 12, 22), Position = Vector3.new(-46, 18, -65), Color = Color3.fromRGB(60, 65, 75), Material = Enum.Material.Concrete },
-        { Name = "OfficeWindow", Size = Vector3.new(18, 6, 1.2), Position = Vector3.new(-60, 16, -54), Color = Color3.fromRGB(130, 180, 210), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false },
+        -- Back the B-04 shutter at its original Z instead of moving it into the new entry lane.
+        { Name = "BayPartition", Size = Vector3.new(54, 30, 2), Position = Vector3.new(-14, 15, -79), Color = Color3.fromRGB(42, 46, 52), Material = Enum.Material.Concrete },
 
+        -- Two levels, stairs, split window walls and route signage live in WarehouseLayout.
         -- Зона погрузки / перегородки зоны разгрузки
         { Name = "LoadingBayWall", Size = Vector3.new(3, 14, 50), Position = Vector3.new(40, 7, 30), Color = Color3.fromRGB(50, 54, 62), Material = Enum.Material.Metal },
     },
     Pillars = {
-        Vector3.new(-40, 15, -40), Vector3.new(40, 15, -40),
-        Vector3.new(-40, 15, 40), Vector3.new(40, 15, 40),
-        Vector3.new(0, 15, -40), Vector3.new(0, 15, 40),
+        Vector3.new(-40, 30, -40), Vector3.new(40, 30, -40),
+        Vector3.new(-40, 30, 40), Vector3.new(40, 30, 40),
+        Vector3.new(0, 30, -40), Vector3.new(0, 30, 40),
+        Vector3.new(-104, 30, -104), Vector3.new(104, 30, -104),
+        Vector3.new(-104, 30, 104), Vector3.new(104, 30, 104),
     },
     Beams = {
-        { Name = "BeamNorth", Size = Vector3.new(150, 2, 4), Position = Vector3.new(0, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
-        { Name = "BeamSouth", Size = Vector3.new(150, 2, 4), Position = Vector3.new(0, 26, 40), Color = Color3.fromRGB(80, 85, 95) },
-        { Name = "BeamCenter", Size = Vector3.new(4, 2, 150), Position = Vector3.new(0, 26, 0), Color = Color3.fromRGB(70, 75, 85) },
+        -- Upper maintenance frame provides grapple targets above the B-04 trusses.
+        { Name = "UpperNorth", Size = Vector3.new(300, 2, 5), Position = Vector3.new(0, 43, -104) },
+        { Name = "UpperSouth", Size = Vector3.new(300, 2, 5), Position = Vector3.new(0, 43, 104) },
+        { Name = "UpperWest", Size = Vector3.new(5, 2, 300), Position = Vector3.new(-104, 45, 0) },
+        { Name = "UpperEast", Size = Vector3.new(5, 2, 300), Position = Vector3.new(104, 45, 0) },
+        { Name = "BeamNorth", Size = Vector3.new(161, 2, 4), Position = Vector3.new(-69.5, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamNorth", Size = Vector3.new(127, 2, 4), Position = Vector3.new(86.5, 26, -40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamSouth", Size = Vector3.new(300, 2, 4), Position = Vector3.new(0, 26, 40), Color = Color3.fromRGB(80, 85, 95) },
+        { Name = "BeamCenter", Size = Vector3.new(4, 2, 300), Position = Vector3.new(0, 26, 0), Color = Color3.fromRGB(70, 75, 85) },
     },
     Containers = {
         { Pos = Vector3.new(55, 6, 40), Size = Vector3.new(14, 12, 28), Color = Color3.fromRGB(150, 45, 45) },
-        { Pos = Vector3.new(55, 18, 40), Size = Vector3.new(14, 12, 26), Color = Color3.fromRGB(45, 85, 155) },
+        { Pos = Vector3.new(-110, 6, 62), Size = Vector3.new(14, 12, 26), Color = Color3.fromRGB(45, 85, 155) },
         { Pos = Vector3.new(-55, 6, 45), Size = Vector3.new(28, 12, 14), Color = Color3.fromRGB(45, 125, 65) },
     },
     Shelves = {
-        -- 3 высоких ряда складских стеллажей с ящиками
+        -- Три высоты при прежнем числе полок и точек добычи
         { Pos = Vector3.new(-25, 9, -15), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
-        { Pos = Vector3.new(5, 9, -15), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(40, 100, 170) },
-        { Pos = Vector3.new(-25, 9, 25), Size = Vector3.new(8, 18, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
+        { Pos = Vector3.new(5, 7.5, -15), Size = Vector3.new(8, 15, 36), Levels = 3, Color = Color3.fromRGB(40, 100, 170) },
+        { Pos = Vector3.new(-25, 6, 25), Size = Vector3.new(8, 12, 36), Levels = 3, Color = Color3.fromRGB(190, 85, 25) },
     },
     Props = {
         -- Паллеты и бочки в зоне погрузки и у стен
-        { Type = "PalletStack", Pos = Vector3.new(35, 1.5, 15) },
-        { Type = "PalletStack", Pos = Vector3.new(35, 1.5, 45) },
-        { Type = "BarrelStack", Pos = Vector3.new(20, 2.5, 50), Color = Color3.fromRGB(180, 45, 45) },
-        { Type = "BarrelStack", Pos = Vector3.new(-65, 2.5, 10), Color = Color3.fromRGB(45, 130, 60) },
-        { Type = "Crate", Pos = Vector3.new(-38, 2, -15), Color = Color3.fromRGB(160, 120, 75) },
-        { Type = "Crate", Pos = Vector3.new(-38, 2, 25), Color = Color3.fromRGB(160, 120, 75) },
-        { Type = "Desk", Pos = Vector3.new(-60, 13.5, -68) },
-        { Type = "ServerRack", Pos = Vector3.new(-70, 14, -68) },
+        { Type = "PalletStack", Pos = Vector3.new(35, 0.4, 15) },
+        { Type = "PalletStack", Pos = Vector3.new(35, 0.4, 45) },
+        { Type = "BarrelStack", Pos = Vector3.new(20, 2.1, 50), Color = Color3.fromRGB(180, 45, 45) },
+        { Type = "BarrelStack", Pos = Vector3.new(-65, 2.1, 10), Color = Color3.fromRGB(45, 130, 60) },
+        { Type = "Crate", Pos = Vector3.new(-38, 2.5, -15), Color = Color3.fromRGB(160, 120, 75) },
+        { Type = "Crate", Pos = Vector3.new(-38, 2.5, 25), Color = Color3.fromRGB(160, 120, 75) },
     },
     Catwalks = {
-        -- Подвесной мостик второго этажа вдоль северной стены с лестницей
-        { Pos = Vector3.new(0, 14, -65), Size = Vector3.new(90, 1.5, 8), StairsPos = Vector3.new(45, 7, -65) },
+        -- Connected walkways are built with their supporting structure.
     },
     Pipes = {
-        { From = Vector3.new(-78, 22, -70), To = Vector3.new(-78, 22, 70), Radius = 1.2, Color = Color3.fromRGB(185, 140, 35) },
-        { From = Vector3.new(-78, 24, 0), To = Vector3.new(78, 24, 0), Radius = 1.0, Color = Color3.fromRGB(90, 95, 105) },
+        { From = Vector3.new(-78, 32, -70), To = Vector3.new(-78, 32, 70), Radius = 1.2, Color = Color3.fromRGB(185, 140, 35) },
+        { From = Vector3.new(-150, 24, 0), To = Vector3.new(150, 24, 0), Radius = 1.0, Color = Color3.fromRGB(90, 95, 105) },
     },
     Lamps = {
-        Vector3.new(0, 22, -78), Vector3.new(0, 22, 78),
-        Vector3.new(-78, 22, 0), Vector3.new(78, 22, 0),
-        Vector3.new(-60, 22, -65), Vector3.new(0, 22, 0),
+        Vector3.new(0, 22, -77.49), Vector3.new(0, 22, 149.5),
+        Vector3.new(-148, 22, 0), Vector3.new(148, 22, 0),
+        Vector3.new(-60, 24.5, -65), Vector3.new(0, 22, 0),
     },
     Lasers = {
-        { Pos = Vector3.new(50, 2.5, -20), Size = Vector3.new(18, 0.4, 0.4) },
-        { Pos = Vector3.new(-25, 2.5, 5), Size = Vector3.new(16, 0.4, 0.4) },
-        { Pos = Vector3.new(5, 2.5, 5), Size = Vector3.new(16, 0.4, 0.4) },
+        -- Vault approach, north exit of B-04 and west gap between crate and rack.
+        { Pos = Vector3.new(60, 2.5, -16), Size = Vector3.new(18, 0.4, 0.4) },
+        { Pos = Vector3.new(-10, 2.5, -31), Size = Vector3.new(22, 0.4, 0.4) },
+        { Pos = Vector3.new(-32.25, 2.5, -15), Size = Vector3.new(6.5, 0.4, 0.4) },
     },
     Cameras = {
         { Pos = Vector3.new(-45, 18, -50), Dir = Vector3.new(0.5, -0.4, 0.7) },
@@ -168,9 +174,11 @@ mapRegistry["Warehouse"] = {
         DoorPos = Vector3.new(60, 6, -20),
         DoorSize = Vector3.new(18, 12, 1.5),
         Walls = {
+            { Name = "VaultWallE", Size = Vector3.new(2, 14, 20), Position = Vector3.new(70, 7, -30) },
             { Name = "VaultWallW", Size = Vector3.new(2, 14, 20), Position = Vector3.new(50, 7, -30) },
             { Name = "VaultWallN", Size = Vector3.new(20, 14, 2), Position = Vector3.new(60, 7, -40) },
-            { Name = "VaultRoof", Size = Vector3.new(20, 2, 20), Position = Vector3.new(60, 14, -30) },
+            { Name = "VaultLintel", Size = Vector3.new(22, 1, 2), Position = Vector3.new(60, 12.5, -20) },
+            { Name = "VaultRoof", Size = Vector3.new(22, 2, 22), Position = Vector3.new(60, 14, -30) },
         },
         LootPositions = {
             Vector3.new(60, 1.5, -30),
@@ -180,33 +188,42 @@ mapRegistry["Warehouse"] = {
     },
     ExtractionPos = Vector3.new(0, 4, 70),
     WeaponSpawns = {
-        Vector3.new(-60, 14, -68), -- В офисе охраны
-        Vector3.new(0, 15.5, -65),  -- На мостике
-        Vector3.new(-25, 19, -15),  -- На верхнем ярусе стеллажа
+        Vector3.new(-59, 12.8, -59),
+        Vector3.new(0, 12.8, -65),
+        Vector3.new(-25, 20.5, -25),
     },
     GuardSpawns = {
         Vector3.new(10, 3, 10),
     },
     GuardWaypoints = {
         Vector3.new(-35, 3, 40),
-        Vector3.new(-35, 3, -15),
+        Vector3.new(-32, 3, -20),
+        -- Follow the west stair through E-01, cross the mezzanine and descend east.
+        Vector3.new(-104, 3, -65),
+        Vector3.new(-72, 15, -65),
+        Vector3.new(-60, 15, -63),
+        Vector3.new(-42, 15, -65),
+        Vector3.new(17, 15, -65),
+        Vector3.new(42, 15, -65),
+        Vector3.new(74, 3, -65),
         Vector3.new(20, 3, -15),
         Vector3.new(40, 3, -15),
-        Vector3.new(40, 3, 45),
+        Vector3.new(29, 3, 45),
         Vector3.new(0, 3, 15),
     },
     KeycardSpawns = {
-        Vector3.new(-60, 14.5, -68), -- На столе в офисе охраны
-        Vector3.new(-25, 18.5, 25),  -- На верхнем ярусе стеллажа
+        Vector3.new(-60, 15.92, -67), -- reception counter
+        Vector3.new(-23.6, 14.32, 35.3), -- На крайнем ящике низкого ряда (12 + 2.2 + зазор)
     },
     AdditionalLootSpawns = {
-        Vector3.new(-25, 6.5, -15),
-        Vector3.new(-25, 12.5, -15),
-        Vector3.new(5, 6.5, -15),
-        Vector3.new(5, 12.5, -15),
-        Vector3.new(-25, 6.5, 25),
-        Vector3.new(35, 2.5, 15),
-        Vector3.new(55, 12.5, 40),
+        -- One relocated roll per destination, preserving the original total.
+        Vector3.new(0, 2.9, -120),
+        Vector3.new(-93, 4.9, 8),
+        Vector3.new(97, 2.9, 41),
+        Vector3.new(-55, 13.4, -65),
+        Vector3.new(92, 0.9, -85),
+        Vector3.new(-75, 4.9, 105),
+        Vector3.new(35, 4.1, 15),
     }
 }
 

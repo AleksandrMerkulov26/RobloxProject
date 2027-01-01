@@ -1,0 +1,151 @@
+{
+  "start": [
+    [
+      "5.7046637535095215, 2.499769926071167, 14.102731704711914",
+      "-0.9891601800918579, -0.0004776770365424454, -0.14683961868286133",
+      "BayPartition"
+    ],
+    [
+      "-65.55856323242188, 15.000000953674316, -63.92737579345703",
+      "-0.9794396162033081, -1.2243481251061894e-07, -0.201737642288208",
+      "KeyCounter"
+    ],
+    [
+      "3.535222053527832, 2.5001587867736816, 11.742640495300293",
+      "0.9986809492111206, 0.00006863591988803819, 0.05134517326951027",
+      "BayPartition"
+    ]
+  ],
+  "rounds": [
+    {
+      "up": 2,
+      "first": 18.2,
+      "episodes": 2,
+      "back": 2,
+      "objects": 439,
+      "search": 2,
+      "duration": 55,
+      "left": 0,
+      "near": 0,
+      "down": 1,
+      "peak": 1
+    },
+    {
+      "up": 1,
+      "first": 4.8,
+      "episodes": 1,
+      "back": 1,
+      "objects": 439,
+      "search": 1,
+      "duration": 39,
+      "left": 0,
+      "near": 17,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 0,
+      "first": 5.2,
+      "episodes": 3,
+      "back": 2,
+      "objects": 439,
+      "search": 3,
+      "duration": 46,
+      "left": 0,
+      "near": 3,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 0,
+      "first": 5.6,
+      "episodes": 1,
+      "back": 1,
+      "objects": 439,
+      "search": 1,
+      "duration": 41,
+      "left": 0,
+      "near": 3,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 1,
+      "first": 10.3,
+      "episodes": 3,
+      "back": 2,
+      "objects": 439,
+      "search": 3,
+      "duration": 54,
+      "left": 0,
+      "near": 0,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 1,
+      "first": 5,
+      "episodes": 2,
+      "back": 2,
+      "objects": 439,
+      "search": 2,
+      "duration": 46,
+      "left": 0,
+      "near": 3,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 1,
+      "first": 17.7,
+      "episodes": 4,
+      "back": 2,
+      "objects": 439,
+      "search": 4,
+      "duration": 56,
+      "left": 0,
+      "near": 0,
+      "down": 0,
+      "peak": 2
+    },
+    {
+      "up": 0,
+      "first": 5.8,
+      "episodes": 1,
+      "back": 1,
+      "objects": 439,
+      "search": 1,
+      "duration": 39,
+      "left": 0,
+      "near": 17,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 0,
+      "first": 5,
+      "episodes": 2,
+      "back": 2,
+      "objects": 439,
+      "search": 2,
+      "duration": 46,
+      "left": 0,
+      "near": 3,
+      "down": 0,
+      "peak": 1
+    },
+    {
+      "up": 2,
+      "first": 17.9,
+      "episodes": 2,
+      "back": 2,
+      "objects": 439,
+      "search": 2,
+      "duration": 52,
+      "left": 0,
+      "near": 0,
+      "down": 1,
+      "peak": 1
+    }
+  ]
+}
